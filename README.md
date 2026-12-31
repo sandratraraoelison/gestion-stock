@@ -7,11 +7,10 @@ stock, ventes, factures PDF et crédits clients. Elle continue de fonctionner **
 synchronise les ventes au retour du réseau, avec une gestion des conflits visible et compréhensible
 par le commerçant.
 
-> **Démo en ligne** : l'application n'est pas encore hébergée sur une URL publique (voir
-> [Déploiement](#déploiement) pour la mettre en ligne en quelques minutes). En local :
-> `docker compose up -d --build`, ouvrez `http://localhost:3000` et cliquez sur
+> **Démo en ligne** : https://gestion-stock-bice.vercel.app — cliquez sur
 > **« Tester sans compte »** (boutique de démonstration déjà remplie : 18 produits, 3 clients,
-> 7 jours de ventes).
+> 7 jours de ventes). Le premier chargement peut prendre 30 à 60 s (réveil du serveur gratuit).
+> En local : `docker compose up -d --build`, puis http://localhost:3000.
 
 ---
 
@@ -20,7 +19,7 @@ par le commerçant.
 | Domaine métier | Ce que ça couvre |
 | --- | --- |
 | **Rôles** | `Patron` (OWNER) et `Vendeur` (SELLER). Le vendeur vend, encaisse et consulte ; seul le patron modifie produits, prix, stocks et crée des comptes vendeurs. |
-| **Stock** | Entrées, sorties de vente, ajustements d'inventaire, seuil de stock bas, historique des mouvements. Sortie de stock conditionnelle et transactionnelle. |
+| **Stock** | Entrées, sorties de vente, ajustements d'inventaire, seuil de stock bas, historique des mouvements. Unité de mesure par produit (pièce, kg, sac…). Sortie de stock conditionnelle et transactionnelle. |
 | **Ventes** | Caisse tactile, panier, client facultatif, paiement total, partiel ou crédit, numérotation séquentielle `V-00001`. |
 | **Factures PDF** | Facture A4 générée côté serveur (pdfkit) avec articles, totaux, payé, reste à payer et historique des paiements. |
 | **Crédits clients** | Solde de crédit par client, encaissement de paiements partiels, blocage des trop-perçus. |
@@ -203,7 +202,7 @@ npm run dev:web                             # http://127.0.0.1:3000
 
 ```bash
 npm run typecheck            # TypeScript API + web
-npm run test                 # Jest API (32 tests) + web (16 tests)
+npm run test                 # Jest API (35 tests) + web (16 tests)
 npm run build                # build API + web
 ```
 

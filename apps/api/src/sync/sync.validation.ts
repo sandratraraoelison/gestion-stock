@@ -92,6 +92,9 @@ export function validateOperation(raw: unknown): ValidationResult {
         if (!isInt(item.unitPrice) || item.unitPrice < 0 || item.unitPrice > 1_000_000_000) {
           return fail(id, type, 'Prix unitaire invalide.');
         }
+        if (item.unit !== undefined && !isText(item.unit, 20)) {
+          return fail(id, type, 'Unité invalide.');
+        }
       }
       return { ok: true, operation: raw as unknown as SyncOperation };
     }
@@ -116,6 +119,7 @@ export function validateOperation(raw: unknown): ValidationResult {
       if (!isText(product.name, 150)) return fail(id, type, 'Nom de produit invalide.');
       if (!isText(product.sku, 60)) return fail(id, type, 'Code produit invalide.');
       if (!isOptionalText(product.category, 80)) return fail(id, type, 'Catégorie invalide.');
+      if (product.unit !== undefined && !isText(product.unit, 20)) return fail(id, type, 'Unité invalide.');
       if (!isInt(product.price) || product.price < 0 || product.price > 1_000_000_000) {
         return fail(id, type, 'Prix invalide.');
       }
@@ -137,7 +141,7 @@ export function validateOperation(raw: unknown): ValidationResult {
       if (!isInt(payload.baseVersion) || payload.baseVersion < 1) return fail(id, type, 'Version de base invalide.');
       if (!isRecord(payload.changes)) return fail(id, type, 'Modifications manquantes.');
       const changes = payload.changes;
-      const allowed = ['name', 'sku', 'category', 'price', 'costPrice', 'lowStockThreshold'];
+      const allowed = ['name', 'sku', 'category', 'unit', 'price', 'costPrice', 'lowStockThreshold'];
       const keys = Object.keys(changes);
       if (keys.length === 0 || keys.some((key) => !allowed.includes(key))) {
         return fail(id, type, 'Champs de modification invalides.');
@@ -145,6 +149,7 @@ export function validateOperation(raw: unknown): ValidationResult {
       if (changes.name !== undefined && !isText(changes.name, 150)) return fail(id, type, 'Nom invalide.');
       if (changes.sku !== undefined && !isText(changes.sku, 60)) return fail(id, type, 'Code produit invalide.');
       if (changes.category !== undefined && !isOptionalText(changes.category, 80)) return fail(id, type, 'Catégorie invalide.');
+      if (changes.unit !== undefined && !isText(changes.unit, 20)) return fail(id, type, 'Unité invalide.');
       if (changes.price !== undefined && (!isInt(changes.price) || changes.price < 0)) return fail(id, type, 'Prix invalide.');
       if (changes.costPrice !== undefined && changes.costPrice !== null && (!isInt(changes.costPrice) || changes.costPrice < 0)) {
         return fail(id, type, 'Prix d’achat invalide.');

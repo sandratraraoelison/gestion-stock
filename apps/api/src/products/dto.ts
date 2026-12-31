@@ -16,6 +16,11 @@ export class CreateProductDto {
   @MaxLength(80)
   category?: string;
 
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  unit?: string;
+
   @IsInt()
   @Min(0)
   price: number;
@@ -53,6 +58,12 @@ export class UpdateProductDto {
   @IsString()
   @MaxLength(80)
   category?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty({ message: 'L’unité du produit est obligatoire.' })
+  @MaxLength(20)
+  unit?: string;
 
   @IsOptional()
   @IsInt()

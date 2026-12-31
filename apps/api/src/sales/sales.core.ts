@@ -142,6 +142,7 @@ export class SalesCore {
             id: input.items[index]?.id ?? randomUUID(),
             productId: item.productId,
             productName: item.productName,
+            unit: productById.get(item.productId)?.unit ?? 'pièce',
             quantity: item.quantity,
             unitPrice: item.unitPrice,
             lineTotal: item.lineTotal,

@@ -74,6 +74,7 @@ export default function NewSalePage() {
       addToCart(current, {
         productId: product.id,
         name: product.name,
+        unit: product.unit,
         unitPrice: product.price,
         quantity: 0,
         stockQty: product.stockQty,
@@ -203,8 +204,9 @@ export default function NewSalePage() {
                     ) : null}
                     <span className="line-clamp-2 min-h-10 text-sm font-semibold leading-snug text-slate-900">{product.name}</span>
                     <span className="mt-2 text-sm font-bold text-brand-700">{formatAr(product.price)}</span>
+                    <span className="text-[11px] text-slate-500">/ {product.unit}</span>
                     <span className={`mt-1 text-xs ${outOfStock ? 'font-medium text-red-600' : maxedOut ? 'text-amber-700' : 'text-slate-500'}`}>
-                      {outOfStock ? 'Rupture de stock' : maxedOut ? 'Stock maximum atteint' : `Stock : ${product.stockQty}`}
+                      {outOfStock ? 'Rupture de stock' : maxedOut ? 'Stock maximum atteint' : `Stock : ${product.stockQty} ${product.unit}`}
                     </span>
                   </button>
                 );
@@ -233,7 +235,9 @@ export default function NewSalePage() {
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="truncate text-sm font-medium text-slate-900">{line.name}</p>
-                      <p className="text-xs text-slate-500">{formatAr(line.unitPrice)} l’unité</p>
+                      <p className="text-xs text-slate-500">
+                        {formatAr(line.unitPrice)} / {line.unit}
+                      </p>
                     </div>
                     <button
                       type="button"
@@ -254,7 +258,9 @@ export default function NewSalePage() {
                       >
                         <Minus className="h-3.5 w-3.5" />
                       </button>
-                      <span className="w-9 text-center text-sm font-semibold text-slate-900">{line.quantity}</span>
+                      <span className="w-12 text-center text-sm font-semibold text-slate-900">
+                        {line.quantity} <span className="text-xs font-normal text-slate-500">{line.unit}</span>
+                      </span>
                       <button
                         type="button"
                         onClick={() => changeQuantity(line.productId, line.quantity + 1)}

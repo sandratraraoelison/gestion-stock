@@ -1,0 +1,16 @@
+name: Garder l'API éveillée
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    name: Réveiller l'API Render
+    runs-on: ubuntu-latest
+    steps:
+      - name: Appeler /api/health
+        run: |
+          curl -fsS -m 60 "${API_HEALTH_URL:-https://duka-api-yams.onrender.com/api/health}" >/dev/null
+          echo 'API contactée.'

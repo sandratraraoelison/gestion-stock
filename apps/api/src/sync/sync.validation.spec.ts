@@ -11,7 +11,7 @@ function saleOp(overrides: Record<string, unknown> = {}) {
       sale: {
         id: 'sale-1',
         customerId: null,
-        items: [{ id: 'it-1', productId: 'p-1', productName: 'Riz', quantity: 2, unitPrice: 3000, lineTotal: 6000 }],
+        items: [{ id: 'it-1', productId: 'p-1', productName: 'Riz', unit: 'sac', quantity: 2, unitPrice: 3000, lineTotal: 6000 }],
         paidAmount: 6000,
         paymentMethod: 'CASH',
         note: null,
@@ -91,5 +91,44 @@ describe('validateOperation', () => {
       payload: { movement: { id: 'op-4', productId: 'p-1', delta: 0, reason: null, createdAt: now } },
     });
     expect(result).toMatchObject({ ok: false, message: 'Quantité ajustée invalide.' });
+  });
+
+  it('accepte une création de produit avec unité', () => {
+    const result = validateOperation({
+      id: 'op-5',
+      type: 'product.create',
+      createdAt: now,
+      payload: {
+        product: {
+          id: 'p-5',
+          name: 'Riz Makalioka 5 kg',
+          sku: 'RIZ-5K',
+          category: 'Épicerie',
+          unit: 'sac',
+          price: 18500,
+          costPrice: 15000,
+          stockQty: 10,
+          lowStockThreshold: 5,
+          createdAt: now,
+        },
+      },
+    });
+    expect(result.ok).toBe(true);
+  });
+
+  it('refuse une unité de produit trop longue', () => {
+    const result = validateOperation({
+      id: 'op-6',
+      type: 'product.update',
+      createdAt: now,
+      payload: { productId: 'p-1', baseVersion: 1, changes: { unit: 'x'.repeat(21) } },
+    });
+    expect(result).toMatchObject({ ok: false, message: 'Unité invalide.' });
+  });
+
+  it('refuse une unité vide sur une ligne de vente', () => {
+    const op = saleOp();
+    (op.payload.sale.items[0] as { unit: string }).unit = '';
+    expect(validateOperation(op)).toMatchObject({ ok: false, message: 'Unité invalide.' });
   });
 });

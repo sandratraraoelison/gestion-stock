@@ -44,8 +44,9 @@ export function SyncStateBadge({ state }: { state: SaleSyncState }) {
   return <Badge tone={config.tone}>{config.label}</Badge>;
 }
 
-export function StockBadge({ stockQty, threshold }: { stockQty: number; threshold: number }) {
+export function StockBadge({ stockQty, threshold, unit }: { stockQty: number; threshold: number; unit?: string }) {
+  const suffix = unit ? ` ${unit}` : '';
   if (stockQty <= 0) return <Badge tone="danger">Rupture</Badge>;
-  if (stockQty <= threshold) return <Badge tone="warning">Stock bas · {stockQty}</Badge>;
-  return <Badge tone="success">{stockQty} en stock</Badge>;
+  if (stockQty <= threshold) return <Badge tone="warning">Stock bas · {stockQty}{suffix}</Badge>;
+  return <Badge tone="success">{stockQty}{suffix} en stock</Badge>;
 }

@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from 'react';
 import { ProductDto } from '@gestion/shared';
+import { DEFAULT_UNIT, MAX_UNIT_LENGTH, PRODUCT_UNITS } from '@/lib/labels';
 import { createProductLocal, updateProductLocal } from '@/lib/offline/repository';
 import { scheduleSync } from '@/lib/offline/sync';
 import { Alert } from '../ui/EmptyState';
@@ -19,6 +20,7 @@ interface FormState {
   name: string;
   sku: string;
   category: string;
+  unit: string;
   price: string;
   costPrice: string;
   stockQty: string;
@@ -29,6 +31,7 @@ const EMPTY: FormState = {
   name: '',
   sku: '',
   category: '',
+  unit: DEFAULT_UNIT,
   price: '',
   costPrice: '',
   stockQty: '0',
@@ -56,6 +59,7 @@ export function ProductFormModal({ open, onClose, product }: ProductFormModalPro
             name: product.name,
             sku: product.sku,
             category: product.category ?? '',
+            unit: product.unit ?? DEFAULT_UNIT,
             price: String(product.price),
             costPrice: product.costPrice !== null ? String(product.costPrice) : '',
             stockQty: String(product.stockQty),
@@ -77,6 +81,8 @@ export function ProductFormModal({ open, onClose, product }: ProductFormModalPro
     const threshold = toNumber(form.lowStockThreshold);
     if (price === null || Number.isNaN(price)) return setError('Indiquez un prix de vente valide.');
     if (costPrice !== null && Number.isNaN(costPrice)) return setError('Le prix d’achat est invalide.');
+    if (!form.unit.trim()) return setError('Indiquez une unité (pièce, kg, sac…).');
+    if (form.unit.trim().length > MAX_UNIT_LENGTH) return setError(`L’unité ne doit pas dépasser ${MAX_UNIT_LENGTH} caractères.`);
     setSaving(true);
     try {
       if (product) {
@@ -84,6 +90,7 @@ export function ProductFormModal({ open, onClose, product }: ProductFormModalPro
           name: form.name,
           sku: form.sku,
           category: form.category || null,
+          unit: form.unit,
           price,
           costPrice,
           lowStockThreshold: threshold ?? 5,
@@ -93,6 +100,7 @@ export function ProductFormModal({ open, onClose, product }: ProductFormModalPro
           name: form.name,
           sku: form.sku,
           category: form.category || null,
+          unit: form.unit,
           price,
           costPrice,
           stockQty: stockQty ?? 0,
@@ -120,6 +128,16 @@ export function ProductFormModal({ open, onClose, product }: ProductFormModalPro
           <Input label="Nom du produit" value={form.name} onChange={set('name')} placeholder="Ex. Riz Makalioka 5 kg" required wrapperClassName="sm:col-span-2" />
           <Input label="Code (SKU)" value={form.sku} onChange={set('sku')} placeholder="Ex. RIZ-5K" required />
           <Input label="Catégorie" value={form.category} onChange={set('category')} placeholder="Ex. Épicerie" />
+          <Input
+            label="Unité"
+            value={form.unit}
+            onChange={set('unit')}
+            placeholder="Ex. sac, kg, pièce"
+            list="product-unit-options"
+            maxLength={MAX_UNIT_LENGTH}
+            hint="Unité de vente et de stock (texte libre)."
+            required
+          />
           <Input label="Prix de vente" type="number" min={0} step={1} value={form.price} onChange={set('price')} prefix="Ar" required />
           <Input label="Prix d’achat (optionnel)" type="number" min={0} step={1} value={form.costPrice} onChange={set('costPrice')} prefix="Ar" />
           {!editing ? (
@@ -134,6 +152,11 @@ export function ProductFormModal({ open, onClose, product }: ProductFormModalPro
             onChange={set('lowStockThreshold')}
             hint="Alerte quand le stock atteint ce niveau."
           />
+          <datalist id="product-unit-options">
+            {PRODUCT_UNITS.map((unit) => (
+              <option key={unit} value={unit} />
+            ))}
+          </datalist>
         </div>
         {error ? <Alert tone="error">{error}</Alert> : null}
       </form>

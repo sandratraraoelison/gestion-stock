@@ -1,7 +1,7 @@
 import { addToCart, cartTotal, CartLine, removeLine, setLineQuantity } from './cart';
 
-const riz: CartLine = { productId: 'p1', name: 'Riz 5 kg', unitPrice: 18500, quantity: 0, stockQty: 3 };
-const huile: CartLine = { productId: 'p2', name: 'Huile 1 L', unitPrice: 9500, quantity: 0, stockQty: 5 };
+const riz: CartLine = { productId: 'p1', name: 'Riz 5 kg', unit: 'sac', unitPrice: 18500, quantity: 0, stockQty: 3 };
+const huile: CartLine = { productId: 'p2', name: 'Huile 1 L', unit: 'bouteille', unitPrice: 9500, quantity: 0, stockQty: 5 };
 
 describe('panier de vente', () => {
   it('ajoute un produit et calcule le total', () => {

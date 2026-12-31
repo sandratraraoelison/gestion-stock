@@ -57,10 +57,10 @@ export class InvoiceService {
       let y = 175;
       doc.rect(left, y, right - left, 22).fill('#f1f5f9');
       doc.font('Helvetica-Bold').fontSize(9).fillColor('#334155');
-      doc.text('DÉSIGNATION', left + 8, y + 7, { width: 250 });
-      doc.text('QTÉ', 300, y + 7, { width: 40, align: 'right' });
-      doc.text('PRIX UNIT.', 350, y + 7, { width: 85, align: 'right' });
-      doc.text('TOTAL', 445, y + 7, { width: 92, align: 'right' });
+      doc.text('DÉSIGNATION', left + 8, y + 7, { width: 215 });
+      doc.text('QTÉ', 280, y + 7, { width: 80, align: 'right' });
+      doc.text('PRIX UNIT.', 365, y + 7, { width: 80, align: 'right' });
+      doc.text('TOTAL', 450, y + 7, { width: 87, align: 'right' });
       y += 30;
 
       doc.font('Helvetica').fontSize(9).fillColor('#0f172a');
@@ -69,10 +69,10 @@ export class InvoiceService {
           doc.addPage();
           y = 60;
         }
-        doc.text(item.productName, left + 8, y, { width: 245, ellipsis: true, lineBreak: false });
-        doc.text(String(item.quantity), 300, y, { width: 40, align: 'right' });
-        doc.text(formatAr(item.unitPrice), 350, y, { width: 85, align: 'right' });
-        doc.text(formatAr(item.lineTotal), 445, y, { width: 92, align: 'right' });
+        doc.text(item.productName, left + 8, y, { width: 210, ellipsis: true, lineBreak: false });
+        doc.text(`${item.quantity} ${item.unit}`, 280, y, { width: 80, align: 'right' });
+        doc.text(formatAr(item.unitPrice), 365, y, { width: 80, align: 'right' });
+        doc.text(formatAr(item.lineTotal), 450, y, { width: 87, align: 'right' });
         y += 18;
         doc.moveTo(left, y - 4).lineTo(right, y - 4).lineWidth(0.5).strokeColor('#e2e8f0').stroke();
       }

@@ -18,6 +18,7 @@ import {
   SyncResult,
 } from '@gestion/shared';
 import { newId } from '../id';
+import { DEFAULT_UNIT, MAX_UNIT_LENGTH } from '../labels';
 import { getDb, setMeta } from './db';
 import { emitLocalChange } from './events';
 import {
@@ -40,6 +41,7 @@ export interface ProductLocalInput {
   name: string;
   sku: string;
   category: string | null;
+  unit: string;
   price: number;
   costPrice: number | null;
   stockQty: number;
@@ -153,7 +155,11 @@ export async function createSaleLocal(
 
   const id = newId();
   const now = new Date().toISOString();
-  const items: SaleItemDto[] = plan.sale.items.map((item) => ({ id: newId(), ...item }));
+  const items: SaleItemDto[] = plan.sale.items.map((item) => ({
+    id: newId(),
+    ...item,
+    unit: effective.get(item.productId)?.unit ?? DEFAULT_UNIT,
+  }));
   const payments = plan.sale.paidAmount > 0
     ? [
         {
@@ -251,9 +257,17 @@ export async function addPaymentLocal(saleId: string, amount: number, method: Pa
   return updated;
 }
 
-function validateProductFields(input: { name: string; sku: string; price: number; costPrice: number | null; lowStockThreshold: number }) {
+function normalizeUnit(value: string | null | undefined): string {
+  const unit = (value ?? '').trim();
+  if (!unit) throw new Error('L’unité du produit est obligatoire.');
+  if (unit.length > MAX_UNIT_LENGTH) throw new Error(`L’unité ne doit pas dépasser ${MAX_UNIT_LENGTH} caractères.`);
+  return unit;
+}
+
+function validateProductFields(input: { name: string; sku: string; unit: string; price: number; costPrice: number | null; lowStockThreshold: number }) {
   if (!input.name.trim()) throw new Error('Le nom du produit est obligatoire.');
   if (!input.sku.trim()) throw new Error('Le code (SKU) est obligatoire.');
+  normalizeUnit(input.unit);
   if (!Number.isInteger(input.price) || input.price < 0) throw new Error('Le prix doit être un entier positif.');
   if (input.costPrice !== null && (!Number.isInteger(input.costPrice) || input.costPrice < 0)) {
     throw new Error('Le prix d’achat est invalide.');
@@ -276,11 +290,13 @@ export async function createProductLocal(input: ProductLocalInput): Promise<Prod
   }
 
   const now = new Date().toISOString();
+  const unit = normalizeUnit(input.unit);
   const product: ProductDto = {
     id: newId(),
     name: input.name.trim(),
     sku,
     category: clean(input.category),
+    unit,
     price: input.price,
     costPrice: input.costPrice,
     stockQty: input.stockQty,
@@ -304,6 +320,7 @@ export async function createProductLocal(input: ProductLocalInput): Promise<Prod
         name: product.name,
         sku: product.sku,
         category: product.category,
+        unit: product.unit,
         price: product.price,
         costPrice: product.costPrice,
         stockQty: product.stockQty,
@@ -333,10 +350,12 @@ export async function updateProductLocal(id: string, rawChanges: Partial<Product
     changes.sku = rawChanges.sku.trim().toUpperCase();
   }
   if (rawChanges.category !== undefined) changes.category = clean(rawChanges.category);
+  if (rawChanges.unit !== undefined) changes.unit = normalizeUnit(rawChanges.unit);
   if (rawChanges.price !== undefined || rawChanges.costPrice !== undefined || rawChanges.lowStockThreshold !== undefined) {
     validateProductFields({
       name: changes.name ?? product.name,
       sku: changes.sku ?? product.sku,
+      unit: changes.unit ?? product.unit,
       price: rawChanges.price ?? product.price,
       costPrice: rawChanges.costPrice !== undefined ? rawChanges.costPrice : product.costPrice,
       lowStockThreshold: rawChanges.lowStockThreshold ?? product.lowStockThreshold,

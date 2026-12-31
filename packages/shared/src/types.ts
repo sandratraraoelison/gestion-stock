@@ -45,6 +45,8 @@ export interface ProductDto {
   name: string;
   sku: string;
   category: string | null;
+  /** Unité de mesure du produit (pièce, kg, litre, paquet…). */
+  unit: string;
   price: number;
   costPrice: number | null;
   stockQty: number;
@@ -69,6 +71,7 @@ export interface SaleItemDto {
   id: string;
   productId: string;
   productName: string;
+  unit: string;
   quantity: number;
   unitPrice: number;
   lineTotal: number;

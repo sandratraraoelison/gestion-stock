@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AuthModule } from './auth/auth.module';
 import { DomainErrorFilter } from './common/errors';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
@@ -17,6 +18,9 @@ import { SyncModule } from './sync/sync.module';
 @Module({
   imports: [
     PrismaModule,
+    // Limite globale : 300 requêtes par minute et par adresse IP.
+    // Les routes sensibles (connexion, démo, inscription) sont plus strictes.
+    ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 300 }]),
     JwtModule.register({
       global: true,
       secret: process.env.JWT_SECRET ?? 'duka-dev-secret-change-me',
@@ -32,7 +36,8 @@ import { SyncModule } from './sync/sync.module';
   ],
   controllers: [HealthController],
   providers: [
-    // L'ordre compte : l'authentification s'exécute avant le contrôle des rôles.
+    // L'ordre compte : débit, puis authentification, puis contrôle des rôles.
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
     { provide: APP_FILTER, useClass: DomainErrorFilter },

@@ -70,3 +70,81 @@ jobs:
           file: apps/web/Dockerfile
           push: false
           build-args: NEXT_PUBLIC_API_URL=http://localhost:4000/api
+
+  e2e:
+    name: Parcours end-to-end
+    needs: quality
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: duka
+          POSTGRES_PASSWORD: duka
+          POSTGRES_DB: duka
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U duka -d duka"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Installer les dépendances
+        run: npm ci --no-audit --no-fund
+
+      - name: Construire le paquet partagé
+        run: npm run build:shared
+
+      - name: Générer le client Prisma
+        run: npm run prisma:generate -w @gestion/api
+
+      - name: Build API
+        run: npm run build -w @gestion/api
+
+      - name: Build web
+        run: npm run build -w @gestion/web
+        env:
+          NEXT_PUBLIC_API_URL: http://127.0.0.1:4000/api
+
+      - name: Appliquer les migrations
+        run: npx prisma migrate deploy
+        working-directory: apps/api
+        env:
+          DATABASE_URL: postgresql://duka:duka@localhost:5432/duka?schema=public
+
+      - name: Démarrer l'API
+        env:
+          DATABASE_URL: postgresql://duka:duka@localhost:5432/duka?schema=public
+          JWT_SECRET: ci-e2e-secret-at-least-16-chars
+          PORT: '4000'
+          HOST: 0.0.0.0
+          WEB_ORIGIN: http://127.0.0.1:3000
+          NODE_ENV: production
+        run: |
+          node apps/api/dist/main.js &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:4000/api/health >/dev/null && break; sleep 1; done
+
+      - name: Démarrer le web
+        run: npm run start -w @gestion/web &
+        env:
+          PORT: '3000'
+
+      - name: Installer Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Tests end-to-end
+        run: npx playwright test
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3000
+
+      - name: Arrêter les serveurs
+        if: always()
+        run: pkill -f "node apps/api/dist/main.js" || true; pkill -f "next start" || true

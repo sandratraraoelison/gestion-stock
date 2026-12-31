@@ -2,6 +2,7 @@
   "name": "duka",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "description": "Duka — gestion de stock, ventes, factures et crédits clients pour petits commerces, avec mode hors ligne.",
   "workspaces": [
     "packages/*",
@@ -21,9 +22,14 @@
     "db:seed": "npm run prisma:seed -w @gestion/api",
     "test": "npm run build:shared && npm run test -w @gestion/api && npm run test -w @gestion/web",
     "typecheck": "npm run typecheck -w @gestion/api && npm run typecheck -w @gestion/web",
-    "icons": "node scripts/generate-icons.mjs"
+    "icons": "node scripts/generate-icons.mjs",
+    "e2e": "playwright test",
+    "e2e:install": "playwright install --with-deps chromium"
   },
   "engines": {
     "node": ">=20.9"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
   }
 }

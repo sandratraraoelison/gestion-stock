@@ -96,7 +96,13 @@ export default function DashboardPage() {
               {data.lowStock.map((product) => (
                 <li key={product.id} className="flex items-center justify-between gap-3 py-2.5">
                   <span className="min-w-0 truncate text-sm font-medium text-slate-800">{product.name}</span>
-                  {product.stockQty <= 0 ? <Badge tone="danger">Rupture</Badge> : <Badge tone="warning">{product.stockQty} restant{product.stockQty > 1 ? 's' : ''}</Badge>}
+                  {product.stockQty <= 0 ? (
+                    <Badge tone="danger">Rupture</Badge>
+                  ) : (
+                    <Badge tone="warning">
+                      {product.stockQty} {product.unit} restant{product.stockQty > 1 ? 's' : ''}
+                    </Badge>
+                  )}
                 </li>
               ))}
             </ul>

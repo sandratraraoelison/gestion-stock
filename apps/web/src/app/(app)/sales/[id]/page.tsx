@@ -140,7 +140,9 @@ export default function SaleDetailPage() {
                   {sale.items.map((item) => (
                     <tr key={item.id}>
                       <td className="px-5 py-3 font-medium text-slate-900">{item.productName}</td>
-                      <td className="px-3 py-3 text-right text-slate-600">{item.quantity}</td>
+                      <td className="px-3 py-3 text-right text-slate-600">
+                        {item.quantity} {item.unit}
+                      </td>
                       <td className="px-3 py-3 text-right text-slate-600">{formatAr(item.unitPrice)}</td>
                       <td className="px-5 py-3 text-right font-medium text-slate-900">{formatAr(item.lineTotal)}</td>
                     </tr>

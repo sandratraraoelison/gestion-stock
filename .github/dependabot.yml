@@ -1,0 +1,21 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open: true
+    labels:
+      - dependencies
+    reviewers: []
+    commit-message-pattern: "^chore(deps): .{1,100}$"
+    branch-prefix: "deps/"
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open: true
+    labels:
+      - github-actions
+    commit-message-pattern: "^chore(git): .{1,100}$"

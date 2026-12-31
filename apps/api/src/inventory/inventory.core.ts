@@ -6,11 +6,15 @@ import { productToDto } from '../common/serialize';
 
 type Tx = Prisma.TransactionClient;
 
+export const DEFAULT_UNIT = 'pièce';
+export const MAX_UNIT_LENGTH = 20;
+
 export interface CreateProductInput {
   id?: string;
   name: string;
   sku: string;
   category?: string | null;
+  unit?: string | null;
   price: number;
   costPrice?: number | null;
   stockQty?: number;
@@ -22,6 +26,7 @@ export type ProductChanges = Partial<{
   name: string;
   sku: string;
   category: string | null;
+  unit: string;
   price: number;
   costPrice: number | null;
   lowStockThreshold: number;
@@ -49,6 +54,15 @@ function cleanText(value: string | null | undefined): string | null {
   if (value === undefined || value === null) return null;
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : null;
+}
+
+function normalizeUnit(value: string | null | undefined): string {
+  const unit = cleanText(value);
+  if (!unit) return DEFAULT_UNIT;
+  if (unit.length > MAX_UNIT_LENGTH) {
+    throw new DomainError(400, 'invalid_product', `L’unité ne doit pas dépasser ${MAX_UNIT_LENGTH} caractères.`);
+  }
+  return unit;
 }
 
 function parseDate(value: string | Date | undefined, fallback: Date): Date {
@@ -80,6 +94,7 @@ export class InventoryCore {
     if (!Number.isInteger(threshold) || threshold < 0) {
       throw new DomainError(400, 'invalid_product', 'Le seuil de stock bas est invalide.');
     }
+    const unit = normalizeUnit(input.unit);
 
     const now = new Date();
     const createdAt = parseDate(input.createdAt, now);
@@ -93,6 +108,7 @@ export class InventoryCore {
           name: input.name.trim(),
           sku: input.sku.trim().toUpperCase(),
           category: cleanText(input.category),
+          unit,
           price: input.price,
           costPrice: input.costPrice ?? null,
           stockQty,
@@ -156,6 +172,14 @@ export class InventoryCore {
       data.sku = changes.sku.trim().toUpperCase();
     }
     if (changes.category !== undefined) data.category = cleanText(changes.category);
+    if (changes.unit !== undefined) {
+      const unit = cleanText(changes.unit);
+      if (!unit) throw new DomainError(400, 'invalid_product', 'L’unité du produit est obligatoire.');
+      if (unit.length > MAX_UNIT_LENGTH) {
+        throw new DomainError(400, 'invalid_product', `L’unité ne doit pas dépasser ${MAX_UNIT_LENGTH} caractères.`);
+      }
+      data.unit = unit;
+    }
     if (changes.price !== undefined) {
       if (!Number.isInteger(changes.price) || changes.price < 0) {
         throw new DomainError(400, 'invalid_product', 'Le prix doit être un entier positif.');

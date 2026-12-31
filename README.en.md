@@ -6,10 +6,7 @@
 keeps working **without a connection** and syncs sales when the network comes back, with conflict
 handling that a shopkeeper can understand.
 
-> **Live demo**: no public URL is hosted yet (see [Deployment](#deployment) to publish it in a few
-> minutes). Locally: `docker compose up -d --build`, open `http://localhost:3000` and click
-> **“Tester sans compte”** (demo shop already filled with 18 products, 3 customers and 7 days of
-> sales).
+> **Live demo**: https://gestion-stock-bice.vercel.app — click **“Tester sans compte”** (demo shop already filled with 18 products, 3 customers and 7 days of sales). The first load may take 30 to 60 s (Render free tier wake‑up). Locally: `docker compose up -d --build`, then http://localhost:3000.
 
 French README: [`README.md`](README.md). Deeper architecture notes (in French):
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
@@ -19,7 +16,7 @@ French README: [`README.md`](README.md). Deeper architecture notes (in French):
 | Area | What it covers |
 | --- | --- |
 | **Roles** | `OWNER` (patron) and `SELLER` (vendeur). Sellers sell and take payments; only owners edit products and stock or create seller accounts. |
-| **Stock** | Stock-in, sale stock-out, inventory adjustments, low-stock thresholds, movement history, guarded conditional updates. |
+| **Stock** | Stock-in, sale stock-out, inventory adjustments, low-stock thresholds, unit per product (piece, kg, sack…), movement history, guarded conditional updates. |
 | **Sales** | Touch-friendly checkout, cart, optional customer, full/partial/credit payment, sequential invoice numbers `V-00001`. |
 | **PDF invoices** | A4 PDF generated server-side (pdfkit) with items, totals, paid amount, remaining balance and payment history. |
 | **Customer credit** | Credit balance per customer, partial payments, overpayment protection. |

@@ -50,16 +50,18 @@ export function StockAdjustModal({ open, onClose, product }: { open: boolean; on
       open={open}
       onClose={onClose}
       title="Ajuster le stock"
-      description={`${product.name} · ${formatAr(product.price)}`}
+      description={`${product.name} · ${formatAr(product.price)} / ${product.unit}`}
       size="sm"
     >
       <form id="stock-form" onSubmit={onSubmit} className="space-y-4">
         <div className="flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3 text-sm">
           <span className="text-slate-500">Stock actuel</span>
-          <span className="font-semibold text-slate-900">{product.stockQty}</span>
+          <span className="font-semibold text-slate-900">
+            {product.stockQty} {product.unit}
+          </span>
         </div>
         <Input
-          label="Quantité réelle en stock"
+          label={`Quantité réelle en stock (${product.unit})`}
           type="number"
           min={0}
           step={1}
@@ -71,7 +73,7 @@ export function StockAdjustModal({ open, onClose, product }: { open: boolean; on
         <Input label="Motif" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Inventaire, casse, réception…" />
         {delta !== 0 && Number.isFinite(parsed) ? (
           <p className={`text-sm font-medium ${delta > 0 ? 'text-emerald-700' : 'text-red-700'}`}>
-            {delta > 0 ? `Entrée de +${delta}` : `Sortie de ${delta}`} sur le stock.
+            {delta > 0 ? `Entrée de +${delta} ${product.unit}` : `Sortie de ${delta} ${product.unit}`} sur le stock.
           </p>
         ) : null}
         {error ? <Alert tone="error">{error}</Alert> : null}

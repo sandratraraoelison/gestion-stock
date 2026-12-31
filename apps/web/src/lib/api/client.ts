@@ -2,7 +2,8 @@ import { AuthResponse, SyncRequest, SyncResponse } from '@gestion/shared';
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api';
 const STORAGE_KEY = 'duka.auth';
-const REQUEST_TIMEOUT_MS = 20_000;
+// L'API gratuite (Render) peut mettre 30 à 60 s à se réveiller après une période d'inactivité.
+const REQUEST_TIMEOUT_MS = 45_000;
 
 export class ApiError extends Error {
   constructor(
@@ -80,7 +81,11 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
     });
   } catch {
     if (signal?.aborted) throw new ApiError(0, 'aborted', 'Requête annulée.');
-    throw new ApiError(0, 'network_error', 'Serveur injoignable. Vos données restent sur cet appareil.');
+    throw new ApiError(
+      0,
+      'network_error',
+      'Serveur injoignable ou en cours de réveil. Vos données restent sur cet appareil : réessayez dans quelques secondes.',
+    );
   } finally {
     clearTimeout(timeout);
     signal?.removeEventListener('abort', onExternalAbort);

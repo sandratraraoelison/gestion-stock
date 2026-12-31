@@ -74,7 +74,13 @@ démo. Render redéploie automatiquement après enregistrement.
 
 - **`Configuration property "prisma" is deprecated`** : simple avertissement Prisma 6, sans effet.
 - **Erreur CORS** : `WEB_ORIGIN` ne correspond pas exactement au domaine appelant (schéma `https://`
-  inclus, pas de `/` final).
+  inclus, pas de `/` final). Pour toutes les URL de prévisualisation Vercel, ajoutez `*.vercel.app`
+  (ou le suffixe de votre domaine) à la liste séparée par des virgules.
+- **Premier chargement lent** : le plan gratuit Render s'endort après 15 min. Le front attend
+  45 s ; le dépôt fournit `.github/workflows/keepalive.yml` (ping toutes les 10 min) pour le
+  garder éveillé. Les boutiques de démonstration sont purgées automatiquement après 24 h.
+- **Limitation de débit** : l'API limite à 300 requêtes/min par adresse IP, et 10/min sur
+  connexion/inscription et 5/min sur « Tester sans compte ».
 - **Le front appelle `localhost:4000`** : `NEXT_PUBLIC_API_URL` n'était pas définie au moment du build.
   Ajouter la variable puis redéployer (Redeploy sans cache).
 - **Build Vercel : `@gestion/shared` introuvable** : l'option « Include source files outside of the Root

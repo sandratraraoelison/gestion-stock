@@ -3,6 +3,7 @@ import { SaleLineInput } from '@gestion/shared';
 export interface CartLine {
   productId: string;
   name: string;
+  unit: string;
   unitPrice: number;
   quantity: number;
   stockQty: number;

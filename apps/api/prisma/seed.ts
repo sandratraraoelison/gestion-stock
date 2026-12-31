@@ -32,12 +32,12 @@ async function main(): Promise<void> {
   });
 
   const products = [
-    { sku: 'RIZ-5K', name: 'Riz Makalioka 5 kg', category: 'Épicerie', price: 18500, costPrice: 15000, stockQty: 40, lowStockThreshold: 10 },
-    { sku: 'HUI-1L', name: 'Huile végétale 1 L', category: 'Épicerie', price: 9500, costPrice: 8200, stockQty: 30, lowStockThreshold: 8 },
-    { sku: 'SUC-1K', name: 'Sucre blanc 1 kg', category: 'Épicerie', price: 4800, costPrice: 4100, stockQty: 25, lowStockThreshold: 5 },
-    { sku: 'SAV-MEN', name: 'Savon de ménage', category: 'Hygiène', price: 2500, costPrice: 1900, stockQty: 50, lowStockThreshold: 10 },
-    { sku: 'EAU-15', name: 'Eau minérale 1,5 L', category: 'Boissons', price: 2800, costPrice: 2200, stockQty: 60, lowStockThreshold: 12 },
-    { sku: 'CAH-200', name: 'Cahier 200 pages', category: 'Scolaire', price: 4200, costPrice: 3300, stockQty: 30, lowStockThreshold: 6 },
+    { sku: 'RIZ-5K', name: 'Riz Makalioka 5 kg', category: 'Épicerie', unit: 'sac', price: 18500, costPrice: 15000, stockQty: 40, lowStockThreshold: 10 },
+    { sku: 'HUI-1L', name: 'Huile végétale 1 L', category: 'Épicerie', unit: 'bouteille', price: 9500, costPrice: 8200, stockQty: 30, lowStockThreshold: 8 },
+    { sku: 'SUC-1K', name: 'Sucre blanc 1 kg', category: 'Épicerie', unit: 'paquet', price: 4800, costPrice: 4100, stockQty: 25, lowStockThreshold: 5 },
+    { sku: 'SAV-MEN', name: 'Savon de ménage', category: 'Hygiène', unit: 'pièce', price: 2500, costPrice: 1900, stockQty: 50, lowStockThreshold: 10 },
+    { sku: 'EAU-15', name: 'Eau minérale 1,5 L', category: 'Boissons', unit: 'bouteille', price: 2800, costPrice: 2200, stockQty: 60, lowStockThreshold: 12 },
+    { sku: 'CAH-200', name: 'Cahier 200 pages', category: 'Scolaire', unit: 'pièce', price: 4200, costPrice: 3300, stockQty: 30, lowStockThreshold: 6 },
   ];
 
   for (const product of products) {

@@ -171,6 +171,7 @@ export class SyncService {
             name: payload.name,
             sku: payload.sku,
             category: payload.category,
+            unit: payload.unit,
             price: payload.price,
             costPrice: payload.costPrice,
             stockQty: payload.stockQty,

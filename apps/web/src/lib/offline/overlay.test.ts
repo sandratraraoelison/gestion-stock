@@ -6,8 +6,8 @@ const salePayload: SaleCreatePayload = {
     id: 'sale-1',
     customerId: 'c1',
     items: [
-      { id: 'i1', productId: 'p1', productName: 'Riz', quantity: 2, unitPrice: 3000, lineTotal: 6000 },
-      { id: 'i2', productId: 'p2', productName: 'Huile', quantity: 1, unitPrice: 9000, lineTotal: 9000 },
+      { id: 'i1', productId: 'p1', productName: 'Riz', unit: 'sac', quantity: 2, unitPrice: 3000, lineTotal: 6000 },
+      { id: 'i2', productId: 'p2', productName: 'Huile', unit: 'bouteille', quantity: 1, unitPrice: 9000, lineTotal: 9000 },
     ],
     paidAmount: 5000,
     paymentMethod: 'CASH',

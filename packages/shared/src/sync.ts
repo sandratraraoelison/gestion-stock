@@ -37,6 +37,7 @@ export interface ProductCreatePayload {
     name: string;
     sku: string;
     category: string | null;
+    unit: string;
     price: number;
     costPrice: number | null;
     stockQty: number;
@@ -47,7 +48,7 @@ export interface ProductCreatePayload {
 
 export type ProductUpdatableFields = Pick<
   ProductDto,
-  'name' | 'sku' | 'category' | 'price' | 'costPrice' | 'lowStockThreshold'
+  'name' | 'sku' | 'category' | 'unit' | 'price' | 'costPrice' | 'lowStockThreshold'
 >;
 
 export interface ProductUpdatePayload {

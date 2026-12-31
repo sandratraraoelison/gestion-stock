@@ -10,6 +10,7 @@ interface DemoProduct {
   name: string;
   sku: string;
   category: string;
+  unit: string;
   price: number;
   costPrice: number;
   stockQty: number;
@@ -17,26 +18,27 @@ interface DemoProduct {
 }
 
 const DEMO_PRODUCTS: DemoProduct[] = [
-  { name: 'Riz Makalioka 5 kg', sku: 'RIZ-5K', category: 'Épicerie', price: 18500, costPrice: 15000, stockQty: 60, lowStockThreshold: 10 },
-  { name: 'Riz ordinaire 1 kg', sku: 'RIZ-1K', category: 'Épicerie', price: 3200, costPrice: 2700, stockQty: 120, lowStockThreshold: 20 },
-  { name: 'Huile végétale 1 L', sku: 'HUI-1L', category: 'Épicerie', price: 9500, costPrice: 8200, stockQty: 48, lowStockThreshold: 10 },
-  { name: 'Sucre blanc 1 kg', sku: 'SUC-1K', category: 'Épicerie', price: 4800, costPrice: 4100, stockQty: 35, lowStockThreshold: 8 },
-  { name: 'Lait concentré sucré', sku: 'LAI-CON', category: 'Épicerie', price: 6500, costPrice: 5600, stockQty: 24, lowStockThreshold: 6 },
-  { name: 'Café moulu 250 g', sku: 'CAF-250', category: 'Boissons', price: 7200, costPrice: 6000, stockQty: 4, lowStockThreshold: 5 },
-  { name: 'Thé noir 100 g', sku: 'THE-100', category: 'Boissons', price: 4500, costPrice: 3800, stockQty: 15, lowStockThreshold: 5 },
-  { name: 'Savon de ménage', sku: 'SAV-MEN', category: 'Hygiène', price: 2500, costPrice: 1900, stockQty: 60, lowStockThreshold: 12 },
-  { name: 'Savon de toilette', sku: 'SAV-TOI', category: 'Hygiène', price: 3500, costPrice: 2700, stockQty: 40, lowStockThreshold: 8 },
-  { name: 'Dentifrice 100 ml', sku: 'DEN-100', category: 'Hygiène', price: 5500, costPrice: 4400, stockQty: 2, lowStockThreshold: 4 },
-  { name: 'Eau minérale 1,5 L', sku: 'EAU-15', category: 'Boissons', price: 2800, costPrice: 2200, stockQty: 72, lowStockThreshold: 15 },
-  { name: 'Sodas 1,5 L', sku: 'SOD-15', category: 'Boissons', price: 5200, costPrice: 4300, stockQty: 30, lowStockThreshold: 6 },
-  { name: 'Biscuits 150 g', sku: 'BIS-150', category: 'Épicerie', price: 3000, costPrice: 2300, stockQty: 26, lowStockThreshold: 6 },
-  { name: 'Cahier 200 pages', sku: 'CAH-200', category: 'Scolaire', price: 4200, costPrice: 3300, stockQty: 45, lowStockThreshold: 10 },
-  { name: 'Stylo bille bleu', sku: 'STY-BLE', category: 'Scolaire', price: 1500, costPrice: 1000, stockQty: 80, lowStockThreshold: 15 },
-  { name: 'Piles AA (la paire)', sku: 'PIL-AA', category: 'Maison', price: 4500, costPrice: 3500, stockQty: 3, lowStockThreshold: 4 },
-  { name: 'Sel fin 1 kg', sku: 'SEL-1K', category: 'Épicerie', price: 1800, costPrice: 1300, stockQty: 50, lowStockThreshold: 10 },
-  { name: 'Spaghetti 500 g', sku: 'SPA-500', category: 'Épicerie', price: 3800, costPrice: 3100, stockQty: 22, lowStockThreshold: 5 },
+  { name: 'Riz Makalioka 5 kg', sku: 'RIZ-5K', category: 'Épicerie', unit: 'sac', price: 18500, costPrice: 15000, stockQty: 60, lowStockThreshold: 10 },
+  { name: 'Riz ordinaire 1 kg', sku: 'RIZ-1K', category: 'Épicerie', unit: 'sac', price: 3200, costPrice: 2700, stockQty: 120, lowStockThreshold: 20 },
+  { name: 'Huile végétale 1 L', sku: 'HUI-1L', category: 'Épicerie', unit: 'bouteille', price: 9500, costPrice: 8200, stockQty: 48, lowStockThreshold: 10 },
+  { name: 'Sucre blanc 1 kg', sku: 'SUC-1K', category: 'Épicerie', unit: 'paquet', price: 4800, costPrice: 4100, stockQty: 35, lowStockThreshold: 8 },
+  { name: 'Lait concentré sucré', sku: 'LAI-CON', category: 'Épicerie', unit: 'boîte', price: 6500, costPrice: 5600, stockQty: 24, lowStockThreshold: 6 },
+  { name: 'Café moulu 250 g', sku: 'CAF-250', category: 'Boissons', unit: 'paquet', price: 7200, costPrice: 6000, stockQty: 4, lowStockThreshold: 5 },
+  { name: 'Thé noir 100 g', sku: 'THE-100', category: 'Boissons', unit: 'boîte', price: 4500, costPrice: 3800, stockQty: 15, lowStockThreshold: 5 },
+  { name: 'Savon de ménage', sku: 'SAV-MEN', category: 'Hygiène', unit: 'pièce', price: 2500, costPrice: 1900, stockQty: 60, lowStockThreshold: 12 },
+  { name: 'Savon de toilette', sku: 'SAV-TOI', category: 'Hygiène', unit: 'pièce', price: 3500, costPrice: 2700, stockQty: 40, lowStockThreshold: 8 },
+  { name: 'Dentifrice 100 ml', sku: 'DEN-100', category: 'Hygiène', unit: 'tube', price: 5500, costPrice: 4400, stockQty: 2, lowStockThreshold: 4 },
+  { name: 'Eau minérale 1,5 L', sku: 'EAU-15', category: 'Boissons', unit: 'bouteille', price: 2800, costPrice: 2200, stockQty: 72, lowStockThreshold: 15 },
+  { name: 'Sodas 1,5 L', sku: 'SOD-15', category: 'Boissons', unit: 'bouteille', price: 5200, costPrice: 4300, stockQty: 30, lowStockThreshold: 6 },
+  { name: 'Biscuits 150 g', sku: 'BIS-150', category: 'Épicerie', unit: 'paquet', price: 3000, costPrice: 2300, stockQty: 26, lowStockThreshold: 6 },
+  { name: 'Cahier 200 pages', sku: 'CAH-200', category: 'Scolaire', unit: 'pièce', price: 4200, costPrice: 3300, stockQty: 45, lowStockThreshold: 10 },
+  { name: 'Stylo bille bleu', sku: 'STY-BLE', category: 'Scolaire', unit: 'pièce', price: 1500, costPrice: 1000, stockQty: 80, lowStockThreshold: 15 },
+  { name: 'Piles AA (la paire)', sku: 'PIL-AA', category: 'Maison', unit: 'paire', price: 4500, costPrice: 3500, stockQty: 3, lowStockThreshold: 4 },
+  { name: 'Sel fin 1 kg', sku: 'SEL-1K', category: 'Épicerie', unit: 'paquet', price: 1800, costPrice: 1300, stockQty: 50, lowStockThreshold: 10 },
+  { name: 'Spaghetti 500 g', sku: 'SPA-500', category: 'Épicerie', unit: 'paquet', price: 3800, costPrice: 3100, stockQty: 22, lowStockThreshold: 5 },
 ];
 
+export const DEMO_SHOP_NAME = 'Boutique Duka — Démo';
 const DEMO_CUSTOMERS = [
   { name: 'Hanitra Rasoa', phone: '034 12 345 67', address: 'Analakely' },
   { name: 'Jean-Marc Rakoto', phone: '032 45 678 90', address: 'Ambohipo' },
@@ -67,7 +69,7 @@ export class DemoSeeder {
 
   async seed(): Promise<{ shopId: string; user: { id: string; name: string; email: string; role: 'OWNER' | 'SELLER'; shopId: string; passwordHash: string; createdAt: Date }; shop: { id: string; name: string; createdAt: Date } }> {
     const suffix = randomUUID().slice(0, 8);
-    const shop = await this.prisma.shop.create({ data: { name: 'Boutique Duka — Démo' } });
+    const shop = await this.prisma.shop.create({ data: { name: DEMO_SHOP_NAME } });
     const passwordHash = await bcrypt.hash(randomUUID(), 10);
     const user = await this.prisma.user.create({
       data: {

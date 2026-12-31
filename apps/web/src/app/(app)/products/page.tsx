@@ -134,9 +134,12 @@ export default function ProductsPage() {
                     <td className="px-4 py-3.5">
                       <Badge>{product.sku}</Badge>
                     </td>
-                    <td className="px-4 py-3.5 text-right font-medium text-slate-900">{formatAr(product.price)}</td>
+                    <td className="px-4 py-3.5 text-right">
+                      <span className="font-medium text-slate-900">{formatAr(product.price)}</span>
+                      <span className="block text-xs text-slate-500">/ {product.unit}</span>
+                    </td>
                     <td className="px-4 py-3.5">
-                      <StockBadge stockQty={product.stockQty} threshold={product.lowStockThreshold} />
+                      <StockBadge stockQty={product.stockQty} threshold={product.lowStockThreshold} unit={product.unit} />
                     </td>
                     {isOwner ? (
                       <td className="px-5 py-3.5">
@@ -171,10 +174,13 @@ export default function ProductsPage() {
                       {product.category ? ` · ${product.category}` : ''}
                     </p>
                   </div>
-                  <span className="shrink-0 font-semibold text-slate-900">{formatAr(product.price)}</span>
+                  <span className="shrink-0 text-right">
+                    <span className="block font-semibold text-slate-900">{formatAr(product.price)}</span>
+                    <span className="block text-xs text-slate-500">/ {product.unit}</span>
+                  </span>
                 </div>
                 <div className="mt-3 flex items-center justify-between gap-2">
-                  <StockBadge stockQty={product.stockQty} threshold={product.lowStockThreshold} />
+                  <StockBadge stockQty={product.stockQty} threshold={product.lowStockThreshold} unit={product.unit} />
                   {isOwner ? (
                     <div className="flex gap-1">
                       <Button variant="outline" size="sm" onClick={() => setStockProduct(product)} aria-label={`Ajuster le stock de ${product.name}`}>

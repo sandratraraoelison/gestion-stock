@@ -6,6 +6,7 @@ const product = (overrides: Partial<ProductDto>): ProductDto => ({
   name: 'Riz',
   sku: 'RIZ',
   category: 'Épicerie',
+  unit: 'pièce',
   price: 3000,
   costPrice: 2500,
   stockQty: 10,
@@ -30,7 +31,7 @@ const sale = (overrides: Partial<SaleDto>): SaleDto => ({
   note: null,
   createdAt: '2026-12-31T09:00:00.000Z',
   updatedAt: '2026-12-31T09:00:00.000Z',
-  items: [{ id: 'i1', productId: 'p1', productName: 'Riz', quantity: 2, unitPrice: 3000, lineTotal: 6000 }],
+  items: [{ id: 'i1', productId: 'p1', productName: 'Riz', unit: 'pièce', quantity: 2, unitPrice: 3000, lineTotal: 6000 }],
   payments: [{ id: 'pay1', saleId: 's1', customerId: null, amount: 6000, method: 'CASH', createdAt: '2026-12-31T09:00:00.000Z' }],
   ...overrides,
 });
@@ -86,7 +87,7 @@ describe('tableau de bord local', () => {
       sale({
         id: 's2',
         createdAt: '2026-12-30T09:00:00.000Z',
-        items: [{ id: 'i2', productId: 'p2', productName: 'Huile', quantity: 5, unitPrice: 1000, lineTotal: 5000 }],
+        items: [{ id: 'i2', productId: 'p2', productName: 'Huile', unit: 'pièce', quantity: 5, unitPrice: 1000, lineTotal: 5000 }],
         total: 5000,
         payments: [],
       }),

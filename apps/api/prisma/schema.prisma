@@ -63,6 +63,7 @@ model Product {
   name              String
   sku               String
   category          String?
+  unit              String          @default("pièce")
   price             Int
   costPrice         Int?
   stockQty          Int             @default(0)
@@ -124,6 +125,7 @@ model SaleItem {
   productId   String
   product     Product @relation(fields: [productId], references: [id])
   productName String
+  unit        String  @default("pièce")
   quantity    Int
   unitPrice   Int
   lineTotal   Int
