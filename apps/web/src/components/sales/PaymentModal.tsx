@@ -1,0 +1,115 @@
+'use client';
+
+import { FormEvent, useEffect, useState } from 'react';
+import { PaymentMethod, SaleDto } from '@gestion/shared';
+import { computeRemaining } from '@gestion/shared';
+import { formatAr } from '@/lib/format';
+import { addPaymentLocal } from '@/lib/offline/repository';
+import { scheduleSync } from '@/lib/offline/sync';
+import { Alert } from '../ui/EmptyState';
+import { Button } from '../ui/Button';
+import { Input, Select } from '../ui/Input';
+import { Modal } from '../ui/Modal';
+
+const METHODS: { value: PaymentMethod; label: string }[] = [
+  { value: 'CASH', label: 'Espèces' },
+  { value: 'MOBILE_MONEY', label: 'Mobile money' },
+  { value: 'CARD', label: 'Carte' },
+];
+
+/** Encaissement d'un paiement (partiel ou total) sur une vente à crédit. */
+export function PaymentModal({ open, onClose, sale }: { open: boolean; onClose: () => void; sale: SaleDto | null }) {
+  const remaining = sale ? computeRemaining(sale.total, sale.paidAmount) : 0;
+  const [amount, setAmount] = useState('');
+  const [method, setMethod] = useState<PaymentMethod>('CASH');
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open || !sale) return;
+    setAmount(String(remaining));
+    setMethod('CASH');
+    setError(null);
+  }, [open, sale, remaining]);
+
+  if (!sale) return null;
+
+  const parsed = amount.trim() === '' ? NaN : Math.trunc(Number(amount));
+  const after = Number.isFinite(parsed) ? Math.max(0, remaining - parsed) : remaining;
+
+  const onSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    setError(null);
+    if (!Number.isFinite(parsed) || parsed <= 0) return setError('Indiquez un montant valide.');
+    if (parsed > remaining) return setError(`Le montant dépasse le reste à payer (${formatAr(remaining)}).`);
+    setSaving(true);
+    try {
+      await addPaymentLocal(sale.id, parsed, method);
+      scheduleSync();
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Paiement impossible.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Modal open={open} onClose={onClose} title="Encaisser un paiement" description={`Vente ${sale.number}${sale.customerName ? ` · ${sale.customerName}` : ''}`} size="sm">
+      <form id="payment-form" onSubmit={onSubmit} className="space-y-4">
+        <div className="grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-4 text-sm">
+          <div>
+            <p className="text-slate-500">Total</p>
+            <p className="mt-0.5 font-semibold text-slate-900">{formatAr(sale.total)}</p>
+          </div>
+          <div>
+            <p className="text-slate-500">Reste à payer</p>
+            <p className="mt-0.5 font-semibold text-red-700">{formatAr(remaining)}</p>
+          </div>
+        </div>
+        <Input
+          label="Montant reçu"
+          type="number"
+          min={1}
+          max={remaining}
+          step={1}
+          prefix="Ar"
+          value={amount}
+          onChange={(event) => setAmount(event.target.value)}
+          autoFocus
+          required
+        />
+        <Select label="Mode de paiement" value={method} onChange={(event) => setMethod(event.target.value as PaymentMethod)}>
+          {METHODS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </Select>
+        {Number.isFinite(parsed) && parsed > 0 && parsed <= remaining ? (
+          <p className="text-sm text-slate-600">
+            Après ce paiement : reste <span className="font-semibold text-slate-900">{formatAr(after)}</span>
+            {after === 0 ? ' — la vente sera soldée.' : '.'}
+          </p>
+        ) : null}
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" onClick={() => setAmount(String(remaining))}>
+            Solde total
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => setAmount(String(Math.floor(remaining / 2)))} disabled={remaining < 2}>
+            Moitié
+          </Button>
+        </div>
+        {error ? <Alert tone="error">{error}</Alert> : null}
+      </form>
+      <div className="mt-5 flex justify-end gap-2">
+        <Button variant="outline" onClick={onClose} disabled={saving}>
+          Annuler
+        </Button>
+        <Button type="submit" form="payment-form" loading={saving}>
+          Encaisser
+        </Button>
+      </div>
+    </Modal>
+  );
+}

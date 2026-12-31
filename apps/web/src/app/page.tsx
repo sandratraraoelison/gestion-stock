@@ -1,0 +1,220 @@
+'use client';
+
+import { FormEvent, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { ArrowRight, CloudOff, FileText, ShieldCheck, Sparkles, WifiOff } from 'lucide-react';
+import { useAuth } from '@/lib/auth/AuthContext';
+import { Logo } from '@/components/Logo';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
+import { Alert } from '@/components/ui/EmptyState';
+
+const FEATURES = [
+  {
+    icon: WifiOff,
+    title: 'Vendez même sans réseau',
+    text: 'Coupure d’électricité, réseau saturé : la caisse continue de fonctionner et synchronise au retour de la connexion.',
+  },
+  {
+    icon: FileText,
+    title: 'Factures et crédits clients',
+    text: 'Paiements partiels, solde client, facture PDF : chaque vente est tracée, même à crédit.',
+  },
+  {
+    icon: ShieldCheck,
+    title: 'Patron et vendeurs',
+    text: 'Chaque rôle a ses droits. Le stock, les prix et les rapports restent sous le contrôle du patron.',
+  },
+];
+
+type Mode = 'login' | 'register';
+
+export default function LoginPage() {
+  const { user, ready, busy, login, register, loginDemo } = useAuth();
+  const router = useRouter();
+  const [mode, setMode] = useState<Mode>('login');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
+  const [shopName, setShopName] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (ready && user) router.replace('/dashboard');
+  }, [ready, user, router]);
+
+  const onSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    setError(null);
+    try {
+      if (mode === 'login') await login(email, password);
+      else {
+        if (!name.trim() || !shopName.trim()) {
+          setError('Renseignez votre nom et le nom de la boutique.');
+          return;
+        }
+        await register({ name, email, password, shopName });
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Connexion impossible.');
+    }
+  };
+
+  const onDemo = async () => {
+    setError(null);
+    try {
+      await loginDemo();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Impossible de créer la boutique de démonstration.');
+    }
+  };
+
+  return (
+    <div className="min-h-screen lg:grid lg:grid-cols-[1.05fr_1fr]">
+      {/* Présentation */}
+      <section className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-brand-800 via-brand-700 to-teal-900 p-10 text-white lg:flex xl:p-14">
+        <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-white/10 blur-2xl" />
+        <div className="pointer-events-none absolute -bottom-32 -left-20 h-96 w-96 rounded-full bg-teal-400/20 blur-3xl" />
+
+        <div className="relative flex items-center gap-2.5">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 text-white">
+            <Sparkles className="h-5 w-5" />
+          </span>
+          <span className="text-xl font-bold tracking-tight">
+            Duka<span className="text-brand-200">.</span>
+          </span>
+        </div>
+
+        <div className="relative max-w-lg">
+          <h1 className="text-4xl font-bold leading-tight tracking-tight xl:text-5xl">
+            La gestion de votre boutique, même quand le réseau coupe.
+          </h1>
+          <p className="mt-4 text-base leading-relaxed text-brand-100">
+            Stock, ventes, factures et crédits clients. Une caisse qui fonctionne hors ligne et se synchronise dès que la
+            connexion revient.
+          </p>
+
+          <ul className="mt-10 space-y-5">
+            {FEATURES.map((feature) => {
+              const Icon = feature.icon;
+              return (
+                <li key={feature.title} className="flex gap-4">
+                  <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/10">
+                    <Icon className="h-5 w-5 text-brand-100" />
+                  </span>
+                  <div>
+                    <p className="font-semibold">{feature.title}</p>
+                    <p className="mt-0.5 text-sm leading-relaxed text-brand-100/90">{feature.text}</p>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+
+        <p className="relative flex items-center gap-2 text-xs text-brand-200/80">
+          <CloudOff className="h-3.5 w-3.5" /> Pensé pour les petits commerces de Madagascar.
+        </p>
+      </section>
+
+      {/* Formulaire */}
+      <section className="flex min-h-screen items-center justify-center px-5 py-10 sm:px-8">
+        <div className="w-full max-w-md">
+          <div className="mb-8 lg:hidden">
+            <Logo size="lg" />
+          </div>
+
+          <h2 className="text-2xl font-bold tracking-tight text-slate-900">
+            {mode === 'login' ? 'Content de vous revoir' : 'Créez votre boutique'}
+          </h2>
+          <p className="mt-1.5 text-sm text-slate-500">
+            {mode === 'login'
+              ? 'Connectez-vous pour retrouver votre stock et vos ventes.'
+              : 'Votre boutique est prête en quelques secondes, sans configuration.'}
+          </p>
+
+          <Button
+            variant="outline"
+            size="lg"
+            fullWidth
+            className="mt-6 border-brand-200 bg-brand-50 text-brand-800 hover:bg-brand-100"
+            onClick={onDemo}
+            loading={busy && !email}
+            disabled={busy}
+          >
+            <Sparkles className="h-4 w-4" /> Tester sans compte
+            <ArrowRight className="h-4 w-4" />
+          </Button>
+          <p className="mt-2 text-center text-xs text-slate-500">
+            Ouvre une boutique de démo déjà remplie (produits, ventes, crédits).
+          </p>
+
+          <div className="my-6 flex items-center gap-3 text-xs text-slate-400">
+            <span className="h-px flex-1 bg-slate-200" />
+            ou avec un compte
+            <span className="h-px flex-1 bg-slate-200" />
+          </div>
+
+          <form onSubmit={onSubmit} className="space-y-4">
+            {mode === 'register' ? (
+              <>
+                <Input label="Votre nom" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex. Hanitra Rasoa" autoComplete="name" required />
+                <Input
+                  label="Nom de la boutique"
+                  value={shopName}
+                  onChange={(e) => setShopName(e.target.value)}
+                  placeholder="Ex. Épicerie Tsiky"
+                  autoComplete="organization"
+                  required
+                />
+              </>
+            ) : null}
+            <Input
+              label="Adresse e-mail"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="vous@exemple.mg"
+              autoComplete="email"
+              required
+            />
+            <Input
+              label="Mot de passe"
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••"
+              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+              minLength={mode === 'register' ? 6 : undefined}
+              required
+            />
+
+            {error ? <Alert tone="error">{error}</Alert> : null}
+
+            <Button type="submit" variant="secondary" size="lg" fullWidth loading={busy && !!email} disabled={busy}>
+              {mode === 'login' ? 'Se connecter' : 'Créer ma boutique'}
+            </Button>
+          </form>
+
+          <p className="mt-6 text-center text-sm text-slate-600">
+            {mode === 'login' ? 'Pas encore de boutique ?' : 'Vous avez déjà un compte ?'}{' '}
+            <button
+              type="button"
+              className="font-semibold text-brand-700 hover:text-brand-800"
+              onClick={() => {
+                setMode(mode === 'login' ? 'register' : 'login');
+                setError(null);
+              }}
+            >
+              {mode === 'login' ? 'Créer un compte' : 'Se connecter'}
+            </button>
+          </p>
+
+          <p className="mt-8 text-center text-xs text-slate-400">
+            Installez Duka depuis le menu de votre navigateur pour l’utiliser comme une application.
+          </p>
+        </div>
+      </section>
+    </div>
+  );
+}

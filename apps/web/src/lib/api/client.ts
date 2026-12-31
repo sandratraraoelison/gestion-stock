@@ -1,0 +1,146 @@
+import { AuthResponse, SyncRequest, SyncResponse } from '@gestion/shared';
+
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api';
+const STORAGE_KEY = 'duka.auth';
+const REQUEST_TIMEOUT_MS = 20_000;
+
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly code: string,
+    message: string,
+    public readonly body?: Record<string, unknown>,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+let currentToken: string | null = null;
+
+export function setApiToken(token: string | null): void {
+  currentToken = token;
+}
+
+export function getApiToken(): string | null {
+  return currentToken;
+}
+
+export function loadStoredAuth(): AuthResponse | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as AuthResponse;
+    if (!parsed?.token || !parsed?.user) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function storeAuth(auth: AuthResponse): void {
+  if (typeof window === 'undefined') return;
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(auth));
+  setApiToken(auth.token);
+}
+
+export function clearStoredAuth(): void {
+  if (typeof window === 'undefined') return;
+  window.localStorage.removeItem(STORAGE_KEY);
+  setApiToken(null);
+}
+
+interface RequestOptions {
+  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  body?: unknown;
+  auth?: boolean;
+  signal?: AbortSignal;
+}
+
+export async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const { method = 'GET', body, auth = true, signal } = options;
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  if (auth && currentToken) headers.Authorization = `Bearer ${currentToken}`;
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const onExternalAbort = () => controller.abort();
+  signal?.addEventListener('abort', onExternalAbort);
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}${path}`, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal: controller.signal,
+      cache: 'no-store',
+    });
+  } catch {
+    if (signal?.aborted) throw new ApiError(0, 'aborted', 'Requête annulée.');
+    throw new ApiError(0, 'network_error', 'Serveur injoignable. Vos données restent sur cet appareil.');
+  } finally {
+    clearTimeout(timeout);
+    signal?.removeEventListener('abort', onExternalAbort);
+  }
+
+  const text = await response.text();
+  let data: unknown = null;
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = null;
+    }
+  }
+
+  if (!response.ok) {
+    const payload = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
+    const message = typeof payload.message === 'string' ? payload.message : Array.isArray(payload.message) ? payload.message.join(' ') : 'Une erreur est survenue.';
+    const code = typeof payload.code === 'string' ? payload.code : `http_${response.status}`;
+    if (response.status === 401 && auth && typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('duka:unauthorized'));
+    }
+    throw new ApiError(response.status, code, message, payload);
+  }
+  return data as T;
+}
+
+export const authApi = {
+  login: (email: string, password: string) =>
+    apiFetch<AuthResponse>('/auth/login', { method: 'POST', auth: false, body: { email, password } }),
+  register: (input: { name: string; email: string; password: string; shopName: string }) =>
+    apiFetch<AuthResponse>('/auth/register', { method: 'POST', auth: false, body: input }),
+  demo: () => apiFetch<AuthResponse>('/auth/demo', { method: 'POST', auth: false }),
+  me: () => apiFetch<AuthResponse['user']>('/auth/me'),
+};
+
+export const syncApi = {
+  push: (request: SyncRequest) => apiFetch<SyncResponse>('/sync', { method: 'POST', body: request }),
+};
+
+/** Télécharge la facture PDF d'une vente (nécessite d'être en ligne et la vente synchronisée). */
+export async function downloadInvoice(saleId: string, filename: string): Promise<void> {
+  const headers: Record<string, string> = {};
+  if (currentToken) headers.Authorization = `Bearer ${currentToken}`;
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}/sales/${saleId}/invoice`, { headers, cache: 'no-store' });
+  } catch {
+    throw new ApiError(0, 'network_error', 'Impossible de joindre le serveur pour générer la facture.');
+  }
+  if (!response.ok) {
+    throw new ApiError(response.status, 'invoice_error', 'La facture n’a pas pu être générée.');
+  }
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}

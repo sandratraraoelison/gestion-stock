@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Types, tests et builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Installer les dépendances
+        run: npm ci --no-audit --no-fund
+
+      - name: Construire le paquet partagé
+        run: npm run build:shared
+
+      - name: Générer le client Prisma
+        run: npm run prisma:generate -w @gestion/api
+
+      - name: Vérifier les types
+        run: npm run typecheck
+
+      - name: Tests API (Jest)
+        run: npm run test -w @gestion/api
+
+      - name: Tests web (Jest)
+        run: npm run test -w @gestion/web
+
+      - name: Build API
+        run: npm run build -w @gestion/api
+
+      - name: Build web
+        run: npm run build -w @gestion/web
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:4000/api
+
+  docker:
+    name: Images Docker
+    needs: quality
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build de l'image API
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          push: false
+
+      - name: Build de l'image web
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          push: false
+          build-args: NEXT_PUBLIC_API_URL=http://localhost:4000/api

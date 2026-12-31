@@ -1,0 +1,17 @@
+{
+  "name": "@gestion/shared",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Types et règles métier partagés entre l'API et le web.",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}
