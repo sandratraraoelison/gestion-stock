@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, PageHeader } from '@/components/ui/Card';
 import { Alert, LoadingBlock } from '@/components/ui/EmptyState';
+import { useToast } from '@/components/ui/Toast';
 import { Input, Select } from '@/components/ui/Input';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { addToCart, CartLine, cartItemCount, cartTotal, removeLine, setLineQuantity, toSaleLines } from '@/lib/domain/cart';
@@ -33,6 +34,7 @@ interface LastSale {
 export default function NewSalePage() {
   const { user } = useAuth();
   const sync = useSyncState();
+  const toast = useToast();
   const { data: products, loading: loadingProducts } = useLiveQuery<ProductDto[]>(() => listProducts());
   const { data: customers } = useLiveQuery<CustomerDto[]>(() => listCustomers());
 
@@ -117,6 +119,7 @@ export default function NewSalePage() {
       );
       scheduleSync();
       setLastSale({ id: sale.id, number: sale.number, total: sale.total, remaining: sale.total - sale.paidAmount });
+      toast.success(`Vente ${sale.number} enregistrée.`);
       reset();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'La vente n’a pas pu être enregistrée.');

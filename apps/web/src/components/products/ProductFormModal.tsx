@@ -7,6 +7,7 @@ import { createProductLocal, updateProductLocal } from '@/lib/offline/repository
 import { scheduleSync } from '@/lib/offline/sync';
 import { Alert } from '../ui/EmptyState';
 import { Button } from '../ui/Button';
+import { useToast } from '../ui/Toast';
 import { Input } from '../ui/Input';
 import { Modal } from '../ui/Modal';
 
@@ -49,6 +50,7 @@ export function ProductFormModal({ open, onClose, product }: ProductFormModalPro
   const [form, setForm] = useState<FormState>(EMPTY);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const toast = useToast();
 
   useEffect(() => {
     if (!open) return;
@@ -108,6 +110,7 @@ export function ProductFormModal({ open, onClose, product }: ProductFormModalPro
         });
       }
       scheduleSync();
+      toast.success(product ? 'Produit modifié.' : 'Produit ajouté.');
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Enregistrement impossible.');

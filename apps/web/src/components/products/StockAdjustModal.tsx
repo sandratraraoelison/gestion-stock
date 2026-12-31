@@ -7,6 +7,7 @@ import { adjustStockLocal } from '@/lib/offline/repository';
 import { scheduleSync } from '@/lib/offline/sync';
 import { Alert } from '../ui/EmptyState';
 import { Button } from '../ui/Button';
+import { useToast } from '../ui/Toast';
 import { Input } from '../ui/Input';
 import { Modal } from '../ui/Modal';
 
@@ -16,6 +17,7 @@ export function StockAdjustModal({ open, onClose, product }: { open: boolean; on
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const toast = useToast();
 
   useEffect(() => {
     if (!open || !product) return;
@@ -37,6 +39,7 @@ export function StockAdjustModal({ open, onClose, product }: { open: boolean; on
     try {
       await adjustStockLocal(product.id, parsed, reason.trim() || null);
       scheduleSync();
+      toast.success('Stock ajusté.');
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Ajustement impossible.');

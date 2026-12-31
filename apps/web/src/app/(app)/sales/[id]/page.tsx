@@ -16,6 +16,7 @@ import { SaleStatusBadge, SyncStateBadge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, SectionHeader } from '@/components/ui/Card';
 import { Alert, EmptyState, LoadingBlock } from '@/components/ui/EmptyState';
+import { useToast } from '@/components/ui/Toast';
 
 export default function SaleDetailPage() {
   const params = useParams<{ id: string }>();
@@ -25,6 +26,7 @@ export default function SaleDetailPage() {
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [invoiceBusy, setInvoiceBusy] = useState(false);
   const [invoiceError, setInvoiceError] = useState<string | null>(null);
+  const toast = useToast();
 
   if (loading) return <LoadingBlock label="Chargement de la vente…" />;
 
@@ -49,8 +51,10 @@ export default function SaleDetailPage() {
     setInvoiceBusy(true);
     try {
       await downloadInvoice(sale.id, `facture-${sale.number}.pdf`);
+      toast.success('Facture téléchargée.');
     } catch (err) {
       setInvoiceError(err instanceof Error ? err.message : 'La facture n’a pas pu être générée.');
+      toast.error(err instanceof Error ? err.message : 'La facture n’a pas pu être générée.');
     } finally {
       setInvoiceBusy(false);
     }

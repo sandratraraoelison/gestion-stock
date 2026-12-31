@@ -8,6 +8,7 @@ import { addPaymentLocal } from '@/lib/offline/repository';
 import { scheduleSync } from '@/lib/offline/sync';
 import { Alert } from '../ui/EmptyState';
 import { Button } from '../ui/Button';
+import { useToast } from '../ui/Toast';
 import { Input, Select } from '../ui/Input';
 import { Modal } from '../ui/Modal';
 
@@ -24,6 +25,7 @@ export function PaymentModal({ open, onClose, sale }: { open: boolean; onClose: 
   const [method, setMethod] = useState<PaymentMethod>('CASH');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const toast = useToast();
 
   useEffect(() => {
     if (!open || !sale) return;
@@ -46,6 +48,7 @@ export function PaymentModal({ open, onClose, sale }: { open: boolean; onClose: 
     try {
       await addPaymentLocal(sale.id, parsed, method);
       scheduleSync();
+      toast.success('Paiement enregistré.');
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Paiement impossible.');

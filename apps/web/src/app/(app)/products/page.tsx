@@ -9,6 +9,7 @@ import { Badge, StockBadge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, PageHeader } from '@/components/ui/Card';
 import { Alert, EmptyState, LoadingBlock } from '@/components/ui/EmptyState';
+import { useToast } from '@/components/ui/Toast';
 import { Input } from '@/components/ui/Input';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { formatAr } from '@/lib/format';
@@ -25,6 +26,7 @@ export default function ProductsPage() {
   const [editing, setEditing] = useState<ProductDto | null>(null);
   const [stockProduct, setStockProduct] = useState<ProductDto | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
 
   const filtered = useMemo(() => {
     const list = products ?? [];
@@ -51,8 +53,10 @@ export default function ProductsPage() {
     try {
       await deleteProductLocal(product.id);
       scheduleSync();
+      toast.success('Produit supprimé.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Suppression impossible.');
+      toast.error(err instanceof Error ? err.message : 'Suppression impossible.');
     }
   };
 

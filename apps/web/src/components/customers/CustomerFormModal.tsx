@@ -6,6 +6,7 @@ import { createCustomerLocal, updateCustomerLocal } from '@/lib/offline/reposito
 import { scheduleSync } from '@/lib/offline/sync';
 import { Alert } from '../ui/EmptyState';
 import { Button } from '../ui/Button';
+import { useToast } from '../ui/Toast';
 import { Input } from '../ui/Input';
 import { Modal } from '../ui/Modal';
 
@@ -16,6 +17,7 @@ export function CustomerFormModal({ open, onClose, customer }: { open: boolean; 
   const [address, setAddress] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const toast = useToast();
 
   useEffect(() => {
     if (!open) return;
@@ -34,6 +36,7 @@ export function CustomerFormModal({ open, onClose, customer }: { open: boolean; 
       if (customer) await updateCustomerLocal(customer.id, input);
       else await createCustomerLocal(input);
       scheduleSync();
+      toast.success(customer ? 'Client modifié.' : 'Client ajouté.');
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Enregistrement impossible.');
