@@ -1,6 +1,6 @@
 # Duka — Gestion de boutique, même hors ligne
 
-[![CI](https://github.com/VOTRE-COMPTE/duka/actions/workflows/ci.yml/badge.svg)](https://github.com/VOTRE-COMPTE/duka/actions/workflows/ci.yml)
+[![CI](https://github.com/sandratraraoelison/gestion-stock/actions/workflows/ci.yml/badge.svg)](https://github.com/sandratraraoelison/gestion-stock/actions/workflows/ci.yml)
 
 **Duka** (« boutique » en malgache) est une application de gestion pour les petits commerces :
 stock, ventes, factures PDF et crédits clients. Elle continue de fonctionner **sans connexion** et
@@ -241,8 +241,11 @@ docker compose up -d --build
 ```
 
 Placez ensuite un reverse proxy HTTPS (Caddy, Nginx, Traefik) devant les ports 3000 et 4000.
-Pour un hébergement managé : déployer l'API (Render, Railway, Fly.io…) avec une base PostgreSQL
-managée et `DATABASE_URL`, puis le web (Vercel ou conteneur) avec `NEXT_PUBLIC_API_URL`.
+
+**Déploiement managé (Vercel + Render + Neon)** : guide pas à pas dans
+[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). En résumé : le front Next.js sur Vercel (racine
+`apps/web`), l'API Docker sur Render via `render.yaml`, et PostgreSQL sur Neon (`DATABASE_URL`).
+Variables : `NEXT_PUBLIC_API_URL` côté Vercel, `WEB_ORIGIN` et `JWT_SECRET` côté Render.
 
 ## API REST (résumé)
 

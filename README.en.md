@@ -1,6 +1,6 @@
 # Duka — Shop management, even offline
 
-[![CI](https://github.com/YOUR-ACCOUNT/duka/actions/workflows/ci.yml/badge.svg)](https://github.com/YOUR-ACCOUNT/duka/actions/workflows/ci.yml)
+[![CI](https://github.com/sandratraraoelison/gestion-stock/actions/workflows/ci.yml/badge.svg)](https://github.com/sandratraraoelison/gestion-stock/actions/workflows/ci.yml)
 
 **Duka** is a management app for small shops: stock, sales, PDF invoices and customer credit. It
 keeps working **without a connection** and syncs sales when the network comes back, with conflict
@@ -184,9 +184,12 @@ JWT_SECRET=a-long-random-secret \
 docker compose up -d --build
 ```
 
-Put an HTTPS reverse proxy (Caddy, Nginx, Traefik) in front of ports 3000 and 4000. For managed
-hosting, deploy the API (Render, Railway, Fly.io…) with a managed PostgreSQL and `DATABASE_URL`, then
-the web app (Vercel or container) with `NEXT_PUBLIC_API_URL`.
+Put an HTTPS reverse proxy (Caddy, Nginx, Traefik) in front of ports 3000 and 4000.
+
+**Managed hosting (Vercel + Render + Neon)**: step-by-step guide in
+[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) (French): Next.js front on Vercel (root `apps/web`),
+Docker API on Render via `render.yaml`, PostgreSQL on Neon (`DATABASE_URL`). Variables:
+`NEXT_PUBLIC_API_URL` on Vercel, `WEB_ORIGIN` and `JWT_SECRET` on Render.
 
 ## Known limits
 
