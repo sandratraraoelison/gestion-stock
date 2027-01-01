@@ -8,7 +8,7 @@ import { SaleStatusBadge, SyncStateBadge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, PageHeader } from '@/components/ui/Card';
 import { EmptyState, LoadingBlock } from '@/components/ui/EmptyState';
-import { Input } from '@/components/ui/Input';
+import { Input, Select } from '@/components/ui/Input';
 import { PageSizeSelect, Pagination } from '@/components/ui/Pagination';
 import { formatAr, formatDateTime } from '@/lib/format';
 import { useT } from '@/lib/i18n';
@@ -18,6 +18,38 @@ import { LocalSale } from '@/lib/offline/overlay';
 import { listSales } from '@/lib/offline/repository';
 
 type Filter = 'all' | SaleStatus | 'unsynced';
+type DateFilter = 'all' | 'today' | 'yesterday' | '7d' | 'month';
+
+const DATE_FILTERS: { value: DateFilter; label: string }[] = [
+  { value: 'all', label: 'Toutes les dates' },
+  { value: 'today', label: 'Aujourd’hui' },
+  { value: 'yesterday', label: 'Hier' },
+  { value: '7d', label: '7 derniers jours' },
+  { value: 'month', label: 'Ce mois' },
+];
+
+function dayKey(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function inDateFilter(createdAt: string, filter: DateFilter, now: Date): boolean {
+  if (filter === 'all') return true;
+  const date = new Date(createdAt);
+  if (filter === 'today') return dayKey(date) === dayKey(now);
+  if (filter === 'yesterday') {
+    const yesterday = new Date(now);
+    yesterday.setDate(now.getDate() - 1);
+    return dayKey(date) === dayKey(yesterday);
+  }
+  if (filter === '7d') {
+    const start = new Date(now);
+    start.setDate(now.getDate() - 6);
+    start.setHours(0, 0, 0, 0);
+    return date.getTime() >= start.getTime();
+  }
+  return date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth();
+}
 
 const FILTERS: { value: Filter; label: string }[] = [
   { value: 'all', label: 'Toutes' },
@@ -32,21 +64,34 @@ export default function SalesPage() {
   const { data: sales, loading } = useLiveQuery<LocalSale[]>(() => listSales());
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
+  const [dateFilter, setDateFilter] = useState<DateFilter>('all');
+  const [seller, setSeller] = useState('all');
 
   const deferredSearch = useDeferredValue(search);
+
+  const sellers = useMemo(() => {
+    const names = new Set<string>();
+    for (const sale of sales ?? []) {
+      if (sale.sellerName) names.add(sale.sellerName);
+    }
+    return Array.from(names).sort((a, b) => a.localeCompare(b, 'fr'));
+  }, [sales]);
 
   const filtered = useMemo(() => {
     const list = sales ?? [];
     const query = deferredSearch.trim().toLowerCase();
+    const now = new Date();
     return list.filter((sale) => {
       if (filter === 'unsynced' && sale.syncState === 'synced') return false;
       if (filter !== 'all' && filter !== 'unsynced' && sale.status !== filter) return false;
+      if (!inDateFilter(sale.createdAt, dateFilter, now)) return false;
+      if (seller !== 'all' && (sale.sellerName ?? '') !== seller) return false;
       if (!query) return true;
       return [sale.number, sale.customerName ?? '', sale.sellerName ?? ''].some((value) => value.toLowerCase().includes(query));
     });
-  }, [sales, deferredSearch, filter]);
+  }, [sales, deferredSearch, filter, dateFilter, seller]);
 
-  const pager = usePagination(filtered, { resetKey: `${deferredSearch}|${filter}` });
+  const pager = usePagination(filtered, { resetKey: `${deferredSearch}|${filter}|${dateFilter}|${seller}` });
 
   if (loading) return <LoadingBlock label={t('Chargement des ventes…')} />;
 
@@ -92,6 +137,36 @@ export default function SalesPage() {
           </div>
           <PageSizeSelect value={pager.pageSize} onChange={pager.setPageSize} />
         </div>
+      </div>
+
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap gap-1.5">
+          {DATE_FILTERS.map((item) => (
+            <button
+              key={item.value}
+              type="button"
+              onClick={() => setDateFilter(item.value)}
+              className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+                dateFilter === item.value ? 'bg-brand-600 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              {t(item.label)}
+            </button>
+          ))}
+        </div>
+        <Select
+          value={seller}
+          onChange={(event) => setSeller(event.target.value)}
+          aria-label={t('Filtrer par vendeur')}
+          wrapperClassName="w-full sm:w-56"
+        >
+          <option value="all">{t('Tous les vendeurs')}</option>
+          {sellers.map((name) => (
+            <option key={name} value={name}>
+              {name}
+            </option>
+          ))}
+        </Select>
       </div>
 
       {filtered.length === 0 ? (

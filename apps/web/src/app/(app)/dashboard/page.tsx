@@ -28,6 +28,34 @@ export default function DashboardPage() {
     <div>
       <PageHeader title={t('Tableau de bord')} description={t('Un coup d’œil sur l’activité de votre boutique.')} />
 
+      <Card className="mb-5">
+        <SectionHeader title={t('Aujourd’hui')} description={t('Les chiffres du jour, mis à jour en direct.')} />
+        <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5">
+          <div>
+            <dt className="text-xs text-slate-500">{t('Ventes du jour')}</dt>
+            <dd className="mt-0.5 text-lg font-bold text-slate-900">{formatAr(data.todaySalesTotal)}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-slate-500">{t('Nombre de ventes')}</dt>
+            <dd className="mt-0.5 text-lg font-bold text-slate-900">{data.todaySalesCount}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-slate-500">{t('Panier moyen')}</dt>
+            <dd className="mt-0.5 text-lg font-bold text-slate-900">{formatAr(data.todayAverageBasket ?? 0)}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-slate-500">{t('Encaissé aujourd’hui')}</dt>
+            <dd className="mt-0.5 text-lg font-bold text-slate-900">{formatAr(data.todayCollected)}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-slate-500">{t('Crédit du jour')}</dt>
+            <dd className={`mt-0.5 text-lg font-bold ${(data.todayCredit ?? 0) > 0 ? 'text-amber-700' : 'text-slate-900'}`}>
+              {formatAr(data.todayCredit ?? 0)}
+            </dd>
+          </div>
+        </dl>
+      </Card>
+
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label={t('Ventes du jour')}

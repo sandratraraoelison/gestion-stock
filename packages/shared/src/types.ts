@@ -126,6 +126,10 @@ export interface DashboardSummary {
   todaySalesTotal: number;
   todaySalesCount: number;
   todayCollected: number;
+  /** Panier moyen des ventes du jour. */
+  todayAverageBasket?: number;
+  /** Reste à crédit des ventes du jour. */
+  todayCredit?: number;
   totalCredit: number;
   productsCount: number;
   customersCount: number;

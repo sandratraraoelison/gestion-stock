@@ -30,6 +30,7 @@ export function computeDashboardSummary(
   let todaySalesTotal = 0;
   let todaySalesCount = 0;
   let todayCollected = 0;
+  let todayCredit = 0;
   const productTotals = new Map<string, { productName: string; quantity: number; revenue: number }>();
 
   for (const sale of sales) {
@@ -37,6 +38,7 @@ export function computeDashboardSummary(
     if (createdKey === todayKey) {
       todaySalesTotal += sale.total;
       todaySalesCount += 1;
+      todayCredit += Math.max(0, sale.total - sale.paidAmount);
     }
     if (new Date(sale.createdAt).getTime() >= windowStart.getTime()) {
       const bucket = buckets.get(createdKey);
@@ -74,6 +76,8 @@ export function computeDashboardSummary(
     todaySalesTotal,
     todaySalesCount,
     todayCollected,
+    todayAverageBasket: todaySalesCount > 0 ? Math.round(todaySalesTotal / todaySalesCount) : 0,
+    todayCredit,
     totalCredit: customers.reduce((sum, customer) => sum + customer.creditBalance, 0),
     productsCount: activeProducts.length,
     customersCount: customers.length,
