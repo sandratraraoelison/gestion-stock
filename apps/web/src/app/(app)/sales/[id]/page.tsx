@@ -55,7 +55,7 @@ export default function SaleDetailPage() {
     setInvoiceError(null);
     setInvoiceBusy(true);
     try {
-      await downloadInvoice(sale.id, `facture-${sale.number}.pdf`);
+      await downloadInvoice(sale.id, `facture-${sale.number}.pdf`, settings.vatEnabled ? settings.vatRate : undefined);
       toast.success(t('Facture téléchargée.'));
     } catch (err) {
       setInvoiceError(err instanceof Error ? err.message : t('La facture n’a pas pu être générée.'));

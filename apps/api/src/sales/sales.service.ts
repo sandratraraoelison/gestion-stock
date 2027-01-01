@@ -60,11 +60,11 @@ export class SalesService {
     return saleToDto(sale);
   }
 
-  async buildInvoice(shopId: string, saleId: string): Promise<{ buffer: Buffer; number: string }> {
+  async buildInvoice(shopId: string, saleId: string, vatRate?: number): Promise<{ buffer: Buffer; number: string }> {
     const sale = await this.prisma.sale.findFirst({ where: { id: saleId, shopId }, include: saleInclude });
     if (!sale) throw new DomainError(404, 'sale_not_found', 'Vente introuvable.');
     const shop = await this.prisma.shop.findUnique({ where: { id: shopId } });
-    const buffer = await this.invoice.build(saleToDto(sale), shop?.name ?? 'Boutique');
+    const buffer = await this.invoice.build(saleToDto(sale), shop?.name ?? 'Boutique', vatRate);
     return { buffer, number: sale.number };
   }
 }

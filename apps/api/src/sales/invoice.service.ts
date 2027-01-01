@@ -23,8 +23,8 @@ function formatDate(iso: string): string {
 
 @Injectable()
 export class InvoiceService {
-  /** Génère la facture PDF d'une vente (A4). */
-  build(sale: SaleDto, shopName: string): Promise<Buffer> {
+  /** Génère la facture PDF d'une vente (A4). Si vatRate est fourni, la TVA incluse est détaillée. */
+  build(sale: SaleDto, shopName: string, vatRate?: number): Promise<Buffer> {
     return new Promise((resolve, reject) => {
       const doc = new PDFDocument({ size: 'A4', margin: 50 });
       const chunks: Buffer[] = [];
@@ -85,7 +85,14 @@ export class InvoiceService {
         doc.text(value, 445, y, { width: 92, align: 'right' });
         y += 17;
       };
-      row('Total', formatAr(sale.total), true);
+      if (vatRate && vatRate > 0) {
+        const vat = Math.round((sale.total * vatRate) / (100 + vatRate));
+        row('Total hors taxe', formatAr(sale.total - vat));
+        row(`TVA (${vatRate} %)`, formatAr(vat));
+        row('Total TTC', formatAr(sale.total), true);
+      } else {
+        row('Total', formatAr(sale.total), true);
+      }
       row('Payé', formatAr(sale.paidAmount));
       const remaining = Math.max(0, sale.total - sale.paidAmount);
       row('Reste à payer', formatAr(remaining), true, remaining > 0 ? '#b91c1c' : '#0f766e');

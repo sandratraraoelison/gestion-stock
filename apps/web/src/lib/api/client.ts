@@ -127,12 +127,13 @@ export const syncApi = {
 };
 
 /** Télécharge la facture PDF d'une vente (nécessite d'être en ligne et la vente synchronisée). */
-export async function downloadInvoice(saleId: string, filename: string): Promise<void> {
+export async function downloadInvoice(saleId: string, filename: string, vatRate?: number): Promise<void> {
   const headers: Record<string, string> = {};
   if (currentToken) headers.Authorization = `Bearer ${currentToken}`;
+  const query = vatRate && vatRate > 0 ? `?vatRate=${encodeURIComponent(vatRate)}` : '';
   let response: Response;
   try {
-    response = await fetch(`${API_URL}/sales/${saleId}/invoice`, { headers, cache: 'no-store' });
+    response = await fetch(`${API_URL}/sales/${saleId}/invoice${query}`, { headers, cache: 'no-store' });
   } catch {
     throw new ApiError(0, 'network_error', 'Impossible de joindre le serveur pour générer la facture.');
   }
