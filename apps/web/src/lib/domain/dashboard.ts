@@ -25,6 +25,8 @@ export function computeDashboardSummary(
     dayKeys.push(localDayKey(new Date(now.getTime() - i * DAY_MS), tzOffsetMinutes));
   }
   const windowStart = new Date(now.getTime() - 6 * DAY_MS);
+  const previousWindowStart = new Date(now.getTime() - 13 * DAY_MS);
+  let previousWeekTotal = 0;
   const buckets = new Map<string, DailyPoint>(dayKeys.map((key) => [key, { date: key, total: 0, count: 0 }]));
 
   let todaySalesTotal = 0;
@@ -40,7 +42,11 @@ export function computeDashboardSummary(
       todaySalesCount += 1;
       todayCredit += Math.max(0, sale.total - sale.paidAmount);
     }
-    if (new Date(sale.createdAt).getTime() >= windowStart.getTime()) {
+    const createdTime = new Date(sale.createdAt).getTime();
+    if (createdTime >= previousWindowStart.getTime() && createdTime < windowStart.getTime()) {
+      previousWeekTotal += sale.total;
+    }
+    if (createdTime >= windowStart.getTime()) {
       const bucket = buckets.get(createdKey);
       if (bucket) {
         bucket.total += sale.total;
@@ -78,6 +84,7 @@ export function computeDashboardSummary(
     todayCollected,
     todayAverageBasket: todaySalesCount > 0 ? Math.round(todaySalesTotal / todaySalesCount) : 0,
     todayCredit,
+    previousWeekTotal,
     totalCredit: customers.reduce((sum, customer) => sum + customer.creditBalance, 0),
     productsCount: activeProducts.length,
     customersCount: customers.length,

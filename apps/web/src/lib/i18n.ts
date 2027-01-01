@@ -96,6 +96,31 @@ const EN: Record<string, string> = {
   'Ce mois': 'This month',
   'Tous les vendeurs': 'All sellers',
   'Filtrer par vendeur': 'Filter by seller',
+  'vs hier': 'vs yesterday',
+  'vs semaine précédente': 'vs previous week',
+  '7 derniers jours : {amount}': 'Last 7 days: {amount}',
+  'Dernière synchronisation : {date}': 'Last sync: {date}',
+  '{n} opération(s) en attente d’envoi': '{n} operation(s) waiting to be sent',
+
+  // Notifications
+  Notifications: 'Notifications',
+  'Recevoir une alerte quand une vente est enregistrée ou quand un stock devient bas.':
+    'Get an alert when a sale is recorded or when a stock gets low.',
+  Activées: 'Enabled',
+  Désactivées: 'Disabled',
+  'Notifications non prises en charge sur cet appareil.': 'Notifications are not supported on this device.',
+  'Les notifications sont bloquées par le navigateur.': 'Notifications are blocked by the browser.',
+  'Vente enregistrée': 'Sale recorded',
+  'Stock bas : {name}': 'Low stock: {name}',
+  'Il reste {qty} {unit}.': '{qty} {unit} left.',
+
+  // Clôture du jour
+  'Clôture du jour': 'Daily closing',
+  'Aucune vente aujourd’hui.': 'No sale today.',
+  'Par mode de paiement': 'By payment method',
+  'Par vendeur': 'By seller',
+  'Télécharger en CSV': 'Download as CSV',
+  Imprimer: 'Print',
   '{n} vente(s) aujourd’hui': '{n} sale(s) today',
   'Encaissé aujourd’hui': 'Collected today',
   'Paiements reçus, crédits compris': 'Payments received, credit included',

@@ -19,6 +19,8 @@ export interface AppSettings {
   vatEnabled: boolean;
   /** Taux de TVA en pourcentage (ex. 20 pour 20 %). */
   vatRate: number;
+  /** Notifications du navigateur (vente enregistrée, stock bas). */
+  notifications: boolean;
 }
 
 export const SETTINGS_STORAGE_KEY = 'duka.settings';
@@ -31,6 +33,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   lowStockThreshold: 5,
   vatEnabled: false,
   vatRate: 20,
+  notifications: false,
 };
 
 interface SettingsContextValue {
@@ -54,7 +57,8 @@ function sanitize(raw: unknown): AppSettings {
   const vatEnabled = value.vatEnabled === true;
   const rate = Number(value.vatRate);
   const vatRate = Number.isFinite(rate) && rate >= 0 && rate <= 100 ? Math.round(rate * 100) / 100 : DEFAULT_SETTINGS.vatRate;
-  return { currency, language, theme, shopName, lowStockThreshold, vatEnabled, vatRate };
+  const notifications = value.notifications === true;
+  return { currency, language, theme, shopName, lowStockThreshold, vatEnabled, vatRate, notifications };
 }
 
 function loadSettings(): AppSettings {

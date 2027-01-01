@@ -1,20 +1,42 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowUpRight, Banknote, PackageX, ReceiptText, TrendingUp, Wallet } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, Banknote, ClipboardList, PackageX, ReceiptText, TrendingUp, Wallet } from 'lucide-react';
 import { DashboardSummary } from '@gestion/shared';
 import { Badge, SaleStatusBadge, SyncStateBadge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
 import { Card, PageHeader, SectionHeader } from '@/components/ui/Card';
+import { DailyClosingModal } from '@/components/reports/DailyClosingModal';
 import { EmptyState, LoadingBlock } from '@/components/ui/EmptyState';
 import { StatCard } from '@/components/ui/StatCard';
 import { computeDashboardSummary } from '@/lib/domain/dashboard';
 import { formatAr, formatDateTime, formatDayLabel } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { useLiveQuery } from '@/lib/hooks/useLiveQuery';
+import { useSyncState } from '@/lib/hooks/useSyncState';
 import { listCustomers, listProducts, listSales } from '@/lib/offline/repository';
+
+function deltaPercent(current: number, previous: number): number | null {
+  if (previous <= 0) return null;
+  return Math.round(((current - previous) / previous) * 100);
+}
+
+function DeltaBadge({ value, label }: { value: number | null; label: string }) {
+  if (value === null) return null;
+  const up = value >= 0;
+  return (
+    <span className={`inline-flex items-center gap-0.5 text-[11px] font-medium ${up ? 'text-emerald-700' : 'text-red-600'}`}>
+      {up ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}
+      {Math.abs(value)} % {label}
+    </span>
+  );
+}
 
 export default function DashboardPage() {
   const t = useT();
+  const sync = useSyncState();
+  const [closingOpen, setClosingOpen] = useState(false);
   const { data, loading } = useLiveQuery<DashboardSummary>(async () => {
     const [products, customers, sales] = await Promise.all([listProducts(), listCustomers(), listSales()]);
     return computeDashboardSummary(products, customers, sales);
@@ -23,10 +45,27 @@ export default function DashboardPage() {
   if (loading || !data) return <LoadingBlock label={t('Préparation du tableau de bord…')} />;
 
   const maxDaily = Math.max(1, ...data.daily.map((day) => day.total));
+  const previousDayTotal = data.daily[data.daily.length - 2]?.total ?? 0;
+  const weekTotal = data.daily.reduce((sum, day) => sum + day.total, 0);
+  const syncLabel = !sync.online
+    ? t('Hors ligne')
+    : sync.pendingCount > 0
+      ? t('{n} opération(s) en attente d’envoi', { n: sync.pendingCount })
+      : sync.lastSyncAt
+        ? t('Dernière synchronisation : {date}', { date: formatDateTime(sync.lastSyncAt) })
+        : t('En ligne');
 
   return (
     <div>
-      <PageHeader title={t('Tableau de bord')} description={t('Un coup d’œil sur l’activité de votre boutique.')} />
+      <PageHeader
+        title={t('Tableau de bord')}
+        description={t('Un coup d’œil sur l’activité de votre boutique.')}
+        action={
+          <Button variant="outline" onClick={() => setClosingOpen(true)}>
+            <ClipboardList className="h-4 w-4" /> {t('Clôture du jour')}
+          </Button>
+        }
+      />
 
       <Card className="mb-5">
         <SectionHeader title={t('Aujourd’hui')} description={t('Les chiffres du jour, mis à jour en direct.')} />
@@ -34,6 +73,9 @@ export default function DashboardPage() {
           <div>
             <dt className="text-xs text-slate-500">{t('Ventes du jour')}</dt>
             <dd className="mt-0.5 text-lg font-bold text-slate-900">{formatAr(data.todaySalesTotal)}</dd>
+            <dd>
+              <DeltaBadge value={deltaPercent(data.todaySalesTotal, previousDayTotal)} label={t('vs hier')} />
+            </dd>
           </div>
           <div>
             <dt className="text-xs text-slate-500">{t('Nombre de ventes')}</dt>
@@ -54,6 +96,13 @@ export default function DashboardPage() {
             </dd>
           </div>
         </dl>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-500">
+          <span>
+            {t('7 derniers jours : {amount}', { amount: formatAr(weekTotal) })}{' '}
+            <DeltaBadge value={deltaPercent(weekTotal, data.previousWeekTotal ?? 0)} label={t('vs semaine précédente')} />
+          </span>
+          <span>{syncLabel}</span>
+        </div>
       </Card>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -210,6 +259,8 @@ export default function DashboardPage() {
           )}
         </Card>
       </div>
+
+      <DailyClosingModal open={closingOpen} onClose={() => setClosingOpen(false)} />
     </div>
   );
 }

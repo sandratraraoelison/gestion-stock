@@ -130,6 +130,8 @@ export interface DashboardSummary {
   todayAverageBasket?: number;
   /** Reste à crédit des ventes du jour. */
   todayCredit?: number;
+  /** Total des ventes des 7 jours précédant la période affichée. */
+  previousWeekTotal?: number;
   totalCredit: number;
   productsCount: number;
   customersCount: number;

@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { Check, Globe, Moon, Palette, Percent, RotateCcw, Save, Store, Sun } from 'lucide-react';
+import { Bell, Check, Globe, Moon, Palette, Percent, RotateCcw, Save, Store, Sun } from 'lucide-react';
+import { notificationPermission, requestNotificationPermission } from '@/lib/notifications';
 import { vatFromGross } from '@/lib/domain/vat';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { CURRENCIES, CURRENCY_CODES } from '@/lib/currency';
@@ -30,6 +31,7 @@ export default function SettingsPage() {
   const t = useT();
   const [threshold, setThreshold] = useState(String(settings.lowStockThreshold));
   const [vatRateInput, setVatRateInput] = useState(String(settings.vatRate));
+  const notificationsUnsupported = notificationPermission() === 'unsupported';
 
   const save = (patch: Parameters<typeof updateSettings>[0]) => {
     updateSettings(patch);
@@ -181,6 +183,48 @@ export default function SettingsPage() {
               net: formatAr(18500 - vatFromGross(18500, settings.vatRate)),
             })}
           </p>
+        </Card>
+
+        <Card>
+          <SectionHeader title={t('Notifications')} description={t('Recevoir une alerte quand une vente est enregistrée ou quand un stock devient bas.')} />
+          <div className="flex gap-2 sm:max-w-sm">
+            {[true, false].map((value) => {
+              const active = settings.notifications === value;
+              return (
+                <button
+                  key={String(value)}
+                  type="button"
+                  onClick={async () => {
+                    if (!value) {
+                      save({ notifications: false });
+                      return;
+                    }
+                    const permission = await requestNotificationPermission();
+                    if (permission === 'granted') {
+                      save({ notifications: true });
+                    } else if (permission === 'unsupported') {
+                      toast.error(t('Notifications non prises en charge sur cet appareil.'));
+                    } else {
+                      toast.error(t('Les notifications sont bloquées par le navigateur.'));
+                    }
+                  }}
+                  className={`flex flex-1 items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-medium transition-colors ${
+                    active
+                      ? 'border-brand-500 bg-brand-50 text-brand-800'
+                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  <Bell className="h-4 w-4" /> {value ? t('Activées') : t('Désactivées')}
+                  {active ? <Check className="h-3.5 w-3.5" /> : null}
+                </button>
+              );
+            })}
+          </div>
+          {notificationsUnsupported ? (
+            <p className="mt-3 text-xs text-amber-700">
+              {t('Notifications non prises en charge sur cet appareil.')}
+            </p>
+          ) : null}
         </Card>
 
         <Card>

@@ -16,6 +16,7 @@ import { addToCart, CartLine, cartItemCount, cartTotal, removeLine, setLineQuant
 import { vatFromGross } from '@/lib/domain/vat';
 import { formatAr } from '@/lib/format';
 import { useT } from '@/lib/i18n';
+import { showNotification } from '@/lib/notifications';
 import { useSettings } from '@/lib/settings/SettingsContext';
 import { useLiveQuery } from '@/lib/hooks/useLiveQuery';
 import { usePagination } from '@/lib/hooks/usePagination';
@@ -132,6 +133,21 @@ export default function NewSalePage() {
       scheduleSync();
       setLastSale({ id: sale.id, number: sale.number, total: sale.total, remaining: sale.total - sale.paidAmount });
       toast.success(t('Vente {number} enregistrée.', { number: sale.number }));
+      if (settings.notifications) {
+        void showNotification(t('Vente enregistrée'), `${sale.number} — ${formatAr(sale.total)}`);
+        const catalog = products ?? [];
+        for (const line of lines) {
+          const product = catalog.find((item) => item.id === line.productId);
+          if (!product) continue;
+          const remainingStock = product.stockQty - line.quantity;
+          if (remainingStock <= product.lowStockThreshold) {
+            void showNotification(
+              t('Stock bas : {name}', { name: product.name }),
+              t('Il reste {qty} {unit}.', { qty: Math.max(0, remainingStock), unit: product.unit }),
+            );
+          }
+        }
+      }
       reset();
     } catch (err) {
       setError(err instanceof Error ? err.message : t('La vente n’a pas pu être enregistrée.'));
