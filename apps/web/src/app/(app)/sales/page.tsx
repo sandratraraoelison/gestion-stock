@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Plus, ReceiptText, Search } from 'lucide-react';
 import { SaleStatus } from '@gestion/shared';
@@ -9,9 +9,11 @@ import { Button } from '@/components/ui/Button';
 import { Card, PageHeader } from '@/components/ui/Card';
 import { EmptyState, LoadingBlock } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/Input';
+import { Pagination } from '@/components/ui/Pagination';
 import { formatAr, formatDateTime } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { useLiveQuery } from '@/lib/hooks/useLiveQuery';
+import { usePagination } from '@/lib/hooks/usePagination';
 import { LocalSale } from '@/lib/offline/overlay';
 import { listSales } from '@/lib/offline/repository';
 
@@ -31,16 +33,20 @@ export default function SalesPage() {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
 
+  const deferredSearch = useDeferredValue(search);
+
   const filtered = useMemo(() => {
     const list = sales ?? [];
-    const query = search.trim().toLowerCase();
+    const query = deferredSearch.trim().toLowerCase();
     return list.filter((sale) => {
       if (filter === 'unsynced' && sale.syncState === 'synced') return false;
       if (filter !== 'all' && filter !== 'unsynced' && sale.status !== filter) return false;
       if (!query) return true;
       return [sale.number, sale.customerName ?? '', sale.sellerName ?? ''].some((value) => value.toLowerCase().includes(query));
     });
-  }, [sales, search, filter]);
+  }, [sales, deferredSearch, filter]);
+
+  const pager = usePagination(filtered, { resetKey: `${deferredSearch}|${filter}` });
 
   if (loading) return <LoadingBlock label={t('Chargement des ventes…')} />;
 
@@ -103,7 +109,7 @@ export default function SalesPage() {
       ) : (
         <Card padded={false} className="overflow-hidden">
           <ul className="divide-y divide-slate-100">
-            {filtered.map((sale) => {
+            {pager.pageItems.map((sale) => {
               const remaining = Math.max(0, sale.total - sale.paidAmount);
               return (
                 <li key={sale.id}>
@@ -132,6 +138,19 @@ export default function SalesPage() {
           </ul>
         </Card>
       )}
+
+      {filtered.length > 0 ? (
+        <Pagination
+          page={pager.page}
+          pageSize={pager.pageSize}
+          total={pager.total}
+          from={pager.from}
+          to={pager.to}
+          totalPages={pager.totalPages}
+          onPageChange={pager.setPage}
+          onPageSizeChange={pager.setPageSize}
+        />
+      ) : null}
     </div>
   );
 }

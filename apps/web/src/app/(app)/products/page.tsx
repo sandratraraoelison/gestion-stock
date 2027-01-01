@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { Package, Pencil, Plus, Search, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { ProductDto } from '@gestion/shared';
 import { ProductFormModal } from '@/components/products/ProductFormModal';
@@ -11,10 +11,12 @@ import { Card, PageHeader } from '@/components/ui/Card';
 import { Alert, EmptyState, LoadingBlock } from '@/components/ui/EmptyState';
 import { useToast } from '@/components/ui/Toast';
 import { Input } from '@/components/ui/Input';
+import { Pagination } from '@/components/ui/Pagination';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { formatAr } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { useLiveQuery } from '@/lib/hooks/useLiveQuery';
+import { usePagination } from '@/lib/hooks/usePagination';
 import { deleteProductLocal, listProducts } from '@/lib/offline/repository';
 import { scheduleSync } from '@/lib/offline/sync';
 
@@ -30,14 +32,18 @@ export default function ProductsPage() {
   const [error, setError] = useState<string | null>(null);
   const toast = useToast();
 
+  const deferredSearch = useDeferredValue(search);
+
   const filtered = useMemo(() => {
     const list = products ?? [];
-    const query = search.trim().toLowerCase();
+    const query = deferredSearch.trim().toLowerCase();
     if (!query) return list;
     return list.filter((product) =>
       [product.name, product.sku, product.category ?? ''].some((value) => value.toLowerCase().includes(query)),
     );
-  }, [products, search]);
+  }, [products, deferredSearch]);
+
+  const pager = usePagination(filtered, { resetKey: deferredSearch });
 
   const openCreate = () => {
     setEditing(null);
@@ -131,7 +137,7 @@ export default function ProductsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filtered.map((product) => (
+                {pager.pageItems.map((product) => (
                   <tr key={product.id} className="transition-colors hover:bg-slate-50/60">
                     <td className="px-5 py-3.5">
                       <p className="font-medium text-slate-900">{product.name}</p>
@@ -170,7 +176,7 @@ export default function ProductsPage() {
 
           {/* Cartes (mobile) */}
           <div className="space-y-3 md:hidden">
-            {filtered.map((product) => (
+            {pager.pageItems.map((product) => (
               <Card key={product.id} className="p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -204,6 +210,17 @@ export default function ProductsPage() {
               </Card>
             ))}
           </div>
+
+          <Pagination
+            page={pager.page}
+            pageSize={pager.pageSize}
+            total={pager.total}
+            from={pager.from}
+            to={pager.to}
+            totalPages={pager.totalPages}
+            onPageChange={pager.setPage}
+            onPageSizeChange={pager.setPageSize}
+          />
         </>
       )}
 

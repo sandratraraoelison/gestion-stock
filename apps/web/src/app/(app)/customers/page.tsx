@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Phone, Plus, Search, Users } from 'lucide-react';
 import { CustomerDto } from '@gestion/shared';
@@ -10,9 +10,11 @@ import { Button } from '@/components/ui/Button';
 import { Card, PageHeader } from '@/components/ui/Card';
 import { EmptyState, LoadingBlock } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/Input';
+import { Pagination } from '@/components/ui/Pagination';
 import { formatAr } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { useLiveQuery } from '@/lib/hooks/useLiveQuery';
+import { usePagination } from '@/lib/hooks/usePagination';
 import { listCustomers } from '@/lib/offline/repository';
 
 function initials(name: string): string {
@@ -31,14 +33,18 @@ export default function CustomersPage() {
   const [search, setSearch] = useState('');
   const [formOpen, setFormOpen] = useState(false);
 
+  const deferredSearch = useDeferredValue(search);
+
   const filtered = useMemo(() => {
     const list = customers ?? [];
-    const query = search.trim().toLowerCase();
+    const query = deferredSearch.trim().toLowerCase();
     if (!query) return list;
     return list.filter((customer) =>
       [customer.name, customer.phone ?? '', customer.address ?? ''].some((value) => value.toLowerCase().includes(query)),
     );
-  }, [customers, search]);
+  }, [customers, deferredSearch]);
+
+  const pager = usePagination(filtered, { resetKey: deferredSearch });
 
   const totalCredit = (customers ?? []).reduce((sum, customer) => sum + customer.creditBalance, 0);
 
@@ -87,8 +93,9 @@ export default function CustomersPage() {
           }
         />
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
-          {filtered.map((customer) => (
+        <>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {pager.pageItems.map((customer) => (
             <Link key={customer.id} href={`/customers/${customer.id}`} className="group">
               <Card className="flex items-center gap-4 transition-all group-hover:border-brand-200 group-hover:shadow-md">
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-50 text-sm font-bold text-brand-700">
@@ -117,8 +124,19 @@ export default function CustomersPage() {
                 )}
               </Card>
             </Link>
-          ))}
-        </div>
+            ))}
+          </div>
+          <Pagination
+            page={pager.page}
+            pageSize={pager.pageSize}
+            total={pager.total}
+            from={pager.from}
+            to={pager.to}
+            totalPages={pager.totalPages}
+            onPageChange={pager.setPage}
+            onPageSizeChange={pager.setPageSize}
+          />
+        </>
       )}
 
       <CustomerFormModal open={formOpen} onClose={() => setFormOpen(false)} />

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { CheckCircle2, Minus, Plus, Search, ShoppingCart, Trash2, WifiOff } from 'lucide-react';
 import { CustomerDto, PaymentMethod, ProductDto } from '@gestion/shared';
@@ -26,6 +26,8 @@ const PAYMENT_METHODS: { value: PaymentMethod; label: string }[] = [
   { value: 'CARD', label: 'Carte' },
 ];
 
+const CATALOG_PAGE_SIZE = 24;
+
 interface LastSale {
   id: string;
   number: string;
@@ -43,6 +45,8 @@ export default function NewSalePage() {
   const { data: customers } = useLiveQuery<CustomerDto[]>(() => listCustomers());
 
   const [search, setSearch] = useState('');
+  const deferredSearch = useDeferredValue(search);
+  const [visibleCount, setVisibleCount] = useState(CATALOG_PAGE_SIZE);
   const [lines, setLines] = useState<CartLine[]>([]);
   const [customerId, setCustomerId] = useState('');
   const [paidInput, setPaidInput] = useState('');
@@ -66,10 +70,17 @@ export default function NewSalePage() {
 
   const filteredProducts = useMemo(() => {
     const list = products ?? [];
-    const query = search.trim().toLowerCase();
+    const query = deferredSearch.trim().toLowerCase();
     if (!query) return list;
     return list.filter((product) => product.name.toLowerCase().includes(query) || product.sku.toLowerCase().includes(query));
-  }, [products, search]);
+  }, [products, deferredSearch]);
+
+  // Grand catalogue : on n'affiche qu'une tranche à la fois pour rester fluide.
+  useEffect(() => {
+    setVisibleCount(CATALOG_PAGE_SIZE);
+  }, [deferredSearch]);
+  const visibleProducts = filteredProducts.slice(0, visibleCount);
+  const hiddenCount = filteredProducts.length - visibleProducts.length;
 
   const customer = customerId ? (customers ?? []).find((item) => item.id === customerId) : null;
 
@@ -187,8 +198,9 @@ export default function NewSalePage() {
               {search ? t('Aucun produit ne correspond à cette recherche.') : t('Aucun produit. Ajoutez-en depuis la page Produits.')}
             </Card>
           ) : (
+            <>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-              {filteredProducts.map((product) => {
+              {visibleProducts.map((product) => {
                 const inCart = lines.find((line) => line.productId === product.id)?.quantity ?? 0;
                 const outOfStock = product.stockQty <= 0;
                 const maxedOut = inCart >= product.stockQty;
@@ -223,6 +235,14 @@ export default function NewSalePage() {
                 );
               })}
             </div>
+            {hiddenCount > 0 ? (
+              <div className="mt-4 flex justify-center">
+                <Button variant="outline" onClick={() => setVisibleCount((count) => count + CATALOG_PAGE_SIZE)}>
+                  {t('Afficher {n} produit(s) de plus', { n: Math.min(CATALOG_PAGE_SIZE, hiddenCount) })}
+                </Button>
+              </div>
+            ) : null}
+            </>
           )}
         </div>
 

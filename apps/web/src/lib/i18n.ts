@@ -387,6 +387,16 @@ const EN: Record<string, string> = {
   'Paramètres réinitialisés.': 'Settings reset.',
   'Les préférences sont enregistrées sur cet appareil.': 'Preferences are saved on this device.',
   'Nom du compte : {name}': 'Account name: {name}',
+
+  // Pagination
+  Pagination: 'Pagination',
+  'Affichage de {from} à {to} sur {total}': 'Showing {from}–{to} of {total}',
+  'Par page': 'Per page',
+  'Nombre par page': 'Items per page',
+  'Page précédente': 'Previous page',
+  'Page suivante': 'Next page',
+  'Page {n}': 'Page {n}',
+  'Afficher {n} produit(s) de plus': 'Show {n} more product(s)',
 };
 
 export function translate(language: Language, text: string, vars?: Vars): string {

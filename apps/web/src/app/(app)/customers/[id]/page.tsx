@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { ArrowLeft, Banknote, MapPin, Pencil, Phone, ReceiptText } from 'lucide-react';
@@ -11,10 +11,12 @@ import { SaleStatusBadge, SyncStateBadge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, PageHeader, SectionHeader } from '@/components/ui/Card';
 import { EmptyState, LoadingBlock } from '@/components/ui/EmptyState';
+import { Pagination } from '@/components/ui/Pagination';
 import { StatCard } from '@/components/ui/StatCard';
 import { formatAr, formatDateTime } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { useLiveQuery } from '@/lib/hooks/useLiveQuery';
+import { usePagination } from '@/lib/hooks/usePagination';
 import { LocalSale } from '@/lib/offline/overlay';
 import { getCustomer, listSales } from '@/lib/offline/repository';
 
@@ -30,10 +32,13 @@ export default function CustomerDetailPage() {
   const [editOpen, setEditOpen] = useState(false);
   const [paymentSale, setPaymentSale] = useState<LocalSale | null>(null);
 
-  if (loading) return <LoadingBlock label={t('Chargement du client…')} />;
-
   const customer = data?.customer ?? null;
-  const sales = data?.sales ?? [];
+  const sales = useMemo(() => data?.sales ?? [], [data]);
+  const creditSales = useMemo(() => sales.filter((sale) => sale.total > sale.paidAmount), [sales]);
+  const creditPager = usePagination(creditSales, { pageSize: 10 });
+  const historyPager = usePagination(sales, { pageSize: 10 });
+
+  if (loading) return <LoadingBlock label={t('Chargement du client…')} />;
 
   if (!customer) {
     return (
@@ -49,7 +54,6 @@ export default function CustomerDetailPage() {
     );
   }
 
-  const creditSales = sales.filter((sale) => sale.total > sale.paidAmount);
   const totalPurchases = sales.reduce((sum, sale) => sum + sale.total, 0);
 
   return (
@@ -99,7 +103,7 @@ export default function CustomerDetailPage() {
           <Card>
             <SectionHeader title={t('Crédits à encaisser')} description={t('Encaisser un paiement partiel ou total sur une vente.')} />
             <ul className="divide-y divide-slate-100">
-              {creditSales.map((sale) => {
+              {creditPager.pageItems.map((sale) => {
                 const remaining = sale.total - sale.paidAmount;
                 return (
                   <li key={sale.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
@@ -125,6 +129,15 @@ export default function CustomerDetailPage() {
                 );
               })}
             </ul>
+            <Pagination
+              page={creditPager.page}
+              pageSize={creditPager.pageSize}
+              total={creditPager.total}
+              from={creditPager.from}
+              to={creditPager.to}
+              totalPages={creditPager.totalPages}
+              onPageChange={creditPager.setPage}
+            />
           </Card>
         ) : null}
 
@@ -134,7 +147,7 @@ export default function CustomerDetailPage() {
             <p className="py-4 text-center text-sm text-slate-500">{t('Aucune vente pour ce client.')}</p>
           ) : (
             <ul className="divide-y divide-slate-100">
-              {sales.map((sale) => (
+              {historyPager.pageItems.map((sale) => (
                 <li key={sale.id}>
                   <Link href={`/sales/${sale.id}`} className="-mx-2 flex items-center justify-between gap-3 rounded-lg px-2 py-3 hover:bg-slate-50">
                     <div>
@@ -150,6 +163,15 @@ export default function CustomerDetailPage() {
               ))}
             </ul>
           )}
+          <Pagination
+            page={historyPager.page}
+            pageSize={historyPager.pageSize}
+            total={historyPager.total}
+            from={historyPager.from}
+            to={historyPager.to}
+            totalPages={historyPager.totalPages}
+            onPageChange={historyPager.setPage}
+          />
         </Card>
       </div>
 

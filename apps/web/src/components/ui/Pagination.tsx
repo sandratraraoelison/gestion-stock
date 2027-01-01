@@ -1,0 +1,114 @@
+'use client';
+
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useT } from '@/lib/i18n';
+import { PAGE_SIZE_OPTIONS } from '@/lib/hooks/usePagination';
+
+interface PaginationProps {
+  page: number;
+  pageSize: number;
+  total: number;
+  from: number;
+  to: number;
+  totalPages: number;
+  onPageChange: (page: number) => void;
+  onPageSizeChange?: (size: number) => void;
+}
+
+type PageItem = number | 'ellipsis-start' | 'ellipsis-end';
+
+function buildPages(page: number, totalPages: number): PageItem[] {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, index) => index + 1);
+  }
+  const pages: PageItem[] = [1];
+  const start = Math.max(2, page - 1);
+  const end = Math.min(totalPages - 1, page + 1);
+  if (start > 2) pages.push('ellipsis-start');
+  for (let item = start; item <= end; item += 1) pages.push(item);
+  if (end < totalPages - 1) pages.push('ellipsis-end');
+  pages.push(totalPages);
+  return pages;
+}
+
+export function Pagination({ page, pageSize, total, from, to, totalPages, onPageChange, onPageSizeChange }: PaginationProps) {
+  const t = useT();
+  if (total === 0) return null;
+
+  const pages = buildPages(page, totalPages);
+  const baseButton =
+    'inline-flex h-8 min-w-8 items-center justify-center rounded-lg px-2 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40';
+
+  return (
+    <nav
+      aria-label={t('Pagination')}
+      className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+    >
+      <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
+        <span>{t('Affichage de {from} à {to} sur {total}', { from, to, total })}</span>
+        {onPageSizeChange ? (
+          <label className="inline-flex items-center gap-1.5">
+            <span>{t('Par page')}</span>
+            <select
+              value={pageSize}
+              onChange={(event) => onPageSizeChange(Number(event.target.value))}
+              className="h-8 rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+              aria-label={t('Nombre par page')}
+            >
+              {PAGE_SIZE_OPTIONS.map((size) => (
+                <option key={size} value={size}>
+                  {size}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+      </div>
+
+      {totalPages > 1 ? (
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => onPageChange(page - 1)}
+            disabled={page <= 1}
+            aria-label={t('Page précédente')}
+            className={`${baseButton} border border-slate-200 bg-white text-slate-600 hover:bg-slate-50`}
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          {pages.map((item) =>
+            typeof item === 'number' ? (
+              <button
+                key={item}
+                type="button"
+                onClick={() => onPageChange(item)}
+                aria-current={item === page ? 'page' : undefined}
+                aria-label={t('Page {n}', { n: item })}
+                className={`${baseButton} ${
+                  item === page
+                    ? 'bg-brand-600 text-white'
+                    : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                {item}
+              </button>
+            ) : (
+              <span key={item} className="px-1 text-xs text-slate-400" aria-hidden>
+                …
+              </span>
+            ),
+          )}
+          <button
+            type="button"
+            onClick={() => onPageChange(page + 1)}
+            disabled={page >= totalPages}
+            aria-label={t('Page suivante')}
+            className={`${baseButton} border border-slate-200 bg-white text-slate-600 hover:bg-slate-50`}
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+      ) : null}
+    </nav>
+  );
+}
