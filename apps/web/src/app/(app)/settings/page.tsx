@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { Bell, Check, Globe, Moon, Palette, Percent, RotateCcw, Save, Store, Sun } from 'lucide-react';
+import { Bell, Check, Globe, LifeBuoy, ListChecks, Moon, Palette, Percent, RotateCcw, Save, Store, Sun } from 'lucide-react';
+import { CONTACT_LABEL, CONTACT_URL, COPYRIGHT_HOLDER } from '@/lib/contact';
 import { notificationPermission, requestNotificationPermission } from '@/lib/notifications';
 import { vatFromGross } from '@/lib/domain/vat';
 import { useAuth } from '@/lib/auth/AuthContext';
@@ -22,6 +23,65 @@ const LANGUAGES: { value: Language; label: string }[] = [
 const THEMES: { value: Theme; label: string; icon: typeof Sun }[] = [
   { value: 'light', label: 'Clair', icon: Sun },
   { value: 'dark', label: 'Sombre', icon: Moon },
+];
+
+const FEATURES: { group: string; items: string[] }[] = [
+  {
+    group: 'Ventes',
+    items: [
+      'Caisse rapide avec recherche et pagination du catalogue',
+      'Panier, quantités et stock mis à jour en direct',
+      'Vente au comptant, à crédit ou paiement partiel',
+      'Modes de paiement : espèces, mobile money, carte',
+      'TVA réglable, figée sur chaque vente et détaillée sur la facture',
+      'Facture PDF téléchargeable',
+    ],
+  },
+  {
+    group: 'Stock et produits',
+    items: [
+      'Catalogue avec code, catégorie, unité et prix',
+      'Seuil de stock bas et alertes de rupture',
+      'Ajustements de stock avec motif',
+      'Recherche, tri et pagination des listes',
+    ],
+  },
+  {
+    group: 'Clients et crédits',
+    items: [
+      'Fiches clients avec téléphone et adresse',
+      'Suivi des crédits et des ventes par client',
+      'Encaissement partiel ou total d’un crédit',
+    ],
+  },
+  {
+    group: 'Suivi et rapports',
+    items: [
+      'Tableau de bord : chiffres du jour mis à jour en direct',
+      'Panier moyen, encaissé et crédit du jour',
+      'Comparaison avec hier et la semaine précédente',
+      'Ventes sur 7 jours et meilleures ventes',
+      'Clôture du jour par mode de paiement et par vendeur (impression, CSV)',
+      'Filtres par date, statut, vendeur et recherche dans les ventes',
+    ],
+  },
+  {
+    group: 'Hors ligne et synchronisation',
+    items: [
+      'Vente et gestion sans réseau, données gardées sur l’appareil',
+      'Synchronisation automatique au retour de la connexion',
+      'File d’attente visible et résolution des conflits',
+    ],
+  },
+  {
+    group: 'Réglages et comptes',
+    items: [
+      'Devise, langue français/anglais et thème clair/sombre',
+      'Notifications de vente et de stock bas',
+      'Rôles patron et vendeur',
+      'Nom de la boutique et seuil de stock par défaut',
+    ],
+  },
 ];
 
 export default function SettingsPage() {
@@ -257,6 +317,45 @@ export default function SettingsPage() {
         </Card>
 
         <Card>
+          <SectionHeader
+            title={t('Fonctionnalités')}
+            description={t('Tout ce que Duka sait faire, par domaine.')}
+          />
+          <div className="grid gap-5 sm:grid-cols-2">
+            {FEATURES.map((section) => (
+              <div key={section.group}>
+                <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-800">
+                  <ListChecks className="h-4 w-4 text-brand-600" /> {t(section.group)}
+                </p>
+                <ul className="space-y-1.5 text-sm text-slate-600">
+                  {section.items.map((item) => (
+                    <li key={item} className="flex items-start gap-2">
+                      <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                      <span>{t(item)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </Card>
+
+        <Card>
+          <SectionHeader
+            title={t('Retours et questions')}
+            description={t('Un problème, une idée ou une question ? Écrivez-nous.')}
+          />
+          <div className="flex flex-wrap items-center gap-3">
+            <a href={CONTACT_URL} target="_blank" rel="noreferrer">
+              <Button variant="outline">
+                <LifeBuoy className="h-4 w-4" /> {t('Nous contacter sur {channel}', { channel: CONTACT_LABEL })}
+              </Button>
+            </a>
+            <span className="text-xs text-slate-500">{t('Décrivez le problème ou la question. Une réponse arrive dès que possible.')}</span>
+          </div>
+        </Card>
+
+        <Card>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <p className="flex items-center gap-2 text-sm font-medium text-slate-700">
@@ -268,6 +367,10 @@ export default function SettingsPage() {
             </Button>
           </div>
         </Card>
+
+        <p className="pb-2 text-center text-xs text-slate-400">
+          {t('© {year} {name}. Tous droits réservés.', { year: new Date().getFullYear(), name: COPYRIGHT_HOLDER })}
+        </p>
       </div>
     </div>
   );
