@@ -10,6 +10,7 @@ import { Card, PageHeader } from '@/components/ui/Card';
 import { EmptyState, LoadingBlock } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/Input';
 import { formatAr, formatDateTime } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { useLiveQuery } from '@/lib/hooks/useLiveQuery';
 import { LocalSale } from '@/lib/offline/overlay';
 import { listSales } from '@/lib/offline/repository';
@@ -25,6 +26,7 @@ const FILTERS: { value: Filter; label: string }[] = [
 ];
 
 export default function SalesPage() {
+  const t = useT();
   const { data: sales, loading } = useLiveQuery<LocalSale[]>(() => listSales());
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
@@ -40,17 +42,17 @@ export default function SalesPage() {
     });
   }, [sales, search, filter]);
 
-  if (loading) return <LoadingBlock label="Chargement des ventes…" />;
+  if (loading) return <LoadingBlock label={t('Chargement des ventes…')} />;
 
   return (
     <div>
       <PageHeader
-        title="Ventes"
-        description="Historique des ventes, paiements et crédits."
+        title={t('Ventes')}
+        description={t('Historique des ventes, paiements et crédits.')}
         action={
           <Link href="/sales/new">
             <Button>
-              <Plus className="h-4 w-4" /> Nouvelle vente
+              <Plus className="h-4 w-4" /> {t('Nouvelle vente')}
             </Button>
           </Link>
         }
@@ -60,11 +62,11 @@ export default function SalesPage() {
         <div className="relative w-full sm:max-w-sm">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <Input
-            placeholder="Numéro, client, vendeur…"
+            placeholder={t('Numéro, client, vendeur…')}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             className="pl-9"
-            aria-label="Rechercher une vente"
+            aria-label={t('Rechercher une vente')}
           />
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -77,7 +79,7 @@ export default function SalesPage() {
                 filter === item.value ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50'
               }`}
             >
-              {item.label}
+              {t(item.label)}
             </button>
           ))}
         </div>
@@ -86,13 +88,13 @@ export default function SalesPage() {
       {filtered.length === 0 ? (
         <EmptyState
           icon={<ReceiptText className="h-5 w-5" />}
-          title={sales && sales.length > 0 ? 'Aucune vente ne correspond' : 'Aucune vente pour le moment'}
-          description={sales && sales.length > 0 ? 'Changez le filtre ou la recherche.' : 'Encaissez votre première vente depuis la caisse.'}
+          title={sales && sales.length > 0 ? t('Aucune vente ne correspond') : t('Aucune vente pour le moment')}
+          description={sales && sales.length > 0 ? t('Changez le filtre ou la recherche.') : t('Encaissez votre première vente depuis la caisse.')}
           action={
             !sales || sales.length === 0 ? (
               <Link href="/sales/new">
                 <Button>
-                  <Plus className="h-4 w-4" /> Nouvelle vente
+                  <Plus className="h-4 w-4" /> {t('Nouvelle vente')}
                 </Button>
               </Link>
             ) : undefined
@@ -113,14 +115,14 @@ export default function SalesPage() {
                         <SyncStateBadge state={sale.syncState} />
                       </div>
                       <p className="mt-1 truncate text-xs text-slate-500">
-                        {formatDateTime(sale.createdAt)} · {sale.customerName ?? 'Client de passage'}
+                        {formatDateTime(sale.createdAt)} · {sale.customerName ?? t('Client de passage')}
                         {sale.sellerName ? ` · ${sale.sellerName}` : ''}
                       </p>
                     </div>
                     <div className="shrink-0 text-right">
                       <p className="text-sm font-semibold text-slate-900">{formatAr(sale.total)}</p>
                       <p className={`mt-0.5 text-xs ${remaining > 0 ? 'font-medium text-red-600' : 'text-slate-500'}`}>
-                        {remaining > 0 ? `Reste ${formatAr(remaining)}` : 'Soldée'}
+                        {remaining > 0 ? t('Reste {amount}', { amount: formatAr(remaining) }) : t('Soldée')}
                       </p>
                     </div>
                   </Link>

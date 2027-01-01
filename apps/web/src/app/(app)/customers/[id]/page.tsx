@@ -13,6 +13,7 @@ import { Card, PageHeader, SectionHeader } from '@/components/ui/Card';
 import { EmptyState, LoadingBlock } from '@/components/ui/EmptyState';
 import { StatCard } from '@/components/ui/StatCard';
 import { formatAr, formatDateTime } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { useLiveQuery } from '@/lib/hooks/useLiveQuery';
 import { LocalSale } from '@/lib/offline/overlay';
 import { getCustomer, listSales } from '@/lib/offline/repository';
@@ -20,6 +21,7 @@ import { getCustomer, listSales } from '@/lib/offline/repository';
 export default function CustomerDetailPage() {
   const params = useParams<{ id: string }>();
   const id = params?.id ?? '';
+  const t = useT();
   const { data, loading } = useLiveQuery<{ customer: CustomerDto | null; sales: LocalSale[] }>(async () => {
     const [customer, allSales] = await Promise.all([getCustomer(id), listSales()]);
     return { customer, sales: allSales.filter((sale) => sale.customerId === id) };
@@ -28,7 +30,7 @@ export default function CustomerDetailPage() {
   const [editOpen, setEditOpen] = useState(false);
   const [paymentSale, setPaymentSale] = useState<LocalSale | null>(null);
 
-  if (loading) return <LoadingBlock label="Chargement du client…" />;
+  if (loading) return <LoadingBlock label={t('Chargement du client…')} />;
 
   const customer = data?.customer ?? null;
   const sales = data?.sales ?? [];
@@ -36,11 +38,11 @@ export default function CustomerDetailPage() {
   if (!customer) {
     return (
       <EmptyState
-        title="Client introuvable"
-        description="Ce client n’existe pas sur cet appareil."
+        title={t('Client introuvable')}
+        description={t('Ce client n’existe pas sur cet appareil.')}
         action={
           <Link href="/customers" className="text-sm font-semibold text-brand-700">
-            Retour aux clients
+            {t('Retour aux clients')}
           </Link>
         }
       />
@@ -53,43 +55,49 @@ export default function CustomerDetailPage() {
   return (
     <div>
       <Link href="/customers" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-800">
-        <ArrowLeft className="h-4 w-4" /> Clients
+        <ArrowLeft className="h-4 w-4" /> {t('Clients')}
       </Link>
 
       <PageHeader
         title={customer.name}
-        description={[customer.phone, customer.address].filter(Boolean).join(' · ') || 'Fiche client'}
+        description={[customer.phone, customer.address].filter(Boolean).join(' · ') || t('Fiche client')}
         action={
           <Button variant="outline" onClick={() => setEditOpen(true)}>
-            <Pencil className="h-4 w-4" /> Modifier
+            <Pencil className="h-4 w-4" /> {t('Modifier')}
           </Button>
         }
       />
 
       <div className="mb-5 grid gap-4 sm:grid-cols-3">
         <StatCard
-          label="Crédit en cours"
+          label={t('Crédit en cours')}
           value={formatAr(customer.creditBalance)}
-          hint={customer.creditBalance > 0 ? 'Montant restant à encaisser' : 'Le client est à jour'}
+          hint={customer.creditBalance > 0 ? t('Montant restant à encaisser') : t('Le client est à jour')}
           icon={<Banknote className="h-5 w-5" />}
           tone={customer.creditBalance > 0 ? 'amber' : 'brand'}
         />
-        <StatCard label="Total des achats" value={formatAr(totalPurchases)} hint={`${sales.length} vente(s)`} icon={<ReceiptText className="h-5 w-5" />} tone="sky" />
+        <StatCard
+          label={t('Total des achats')}
+          value={formatAr(totalPurchases)}
+          hint={t('{n} vente(s)', { n: sales.length })}
+          icon={<ReceiptText className="h-5 w-5" />}
+          tone="sky"
+        />
         <Card className="flex flex-col justify-center gap-2 text-sm">
           <p className="flex items-center gap-2 text-slate-600">
-            <Phone className="h-4 w-4 text-slate-400" /> {customer.phone ?? 'Pas de téléphone'}
+            <Phone className="h-4 w-4 text-slate-400" /> {customer.phone ?? t('Pas de téléphone')}
           </p>
           <p className="flex items-center gap-2 text-slate-600">
-            <MapPin className="h-4 w-4 text-slate-400" /> {customer.address ?? 'Pas d’adresse'}
+            <MapPin className="h-4 w-4 text-slate-400" /> {customer.address ?? t('Pas d’adresse')}
           </p>
-          <p className="text-xs text-slate-400">Client depuis le {formatDateTime(customer.createdAt)}</p>
+          <p className="text-xs text-slate-400">{t('Client depuis le {date}', { date: formatDateTime(customer.createdAt) })}</p>
         </Card>
       </div>
 
       <div className="space-y-5">
         {creditSales.length > 0 ? (
           <Card>
-            <SectionHeader title="Crédits à encaisser" description="Encaisser un paiement partiel ou total sur une vente." />
+            <SectionHeader title={t('Crédits à encaisser')} description={t('Encaisser un paiement partiel ou total sur une vente.')} />
             <ul className="divide-y divide-slate-100">
               {creditSales.map((sale) => {
                 const remaining = sale.total - sale.paidAmount;
@@ -104,13 +112,13 @@ export default function CustomerDetailPage() {
                         <SyncStateBadge state={sale.syncState} />
                       </div>
                       <p className="mt-0.5 text-xs text-slate-500">
-                        {formatDateTime(sale.createdAt)} · Total {formatAr(sale.total)} · Payé {formatAr(sale.paidAmount)}
+                        {formatDateTime(sale.createdAt)} · {t('Total {total} · Payé {paid}', { total: formatAr(sale.total), paid: formatAr(sale.paidAmount) })}
                       </p>
                     </div>
                     <div className="flex items-center gap-3">
                       <span className="text-sm font-bold text-red-600">{formatAr(remaining)}</span>
                       <Button size="sm" onClick={() => setPaymentSale(sale)}>
-                        <Banknote className="h-3.5 w-3.5" /> Encaisser
+                        <Banknote className="h-3.5 w-3.5" /> {t('Encaisser')}
                       </Button>
                     </div>
                   </li>
@@ -121,9 +129,9 @@ export default function CustomerDetailPage() {
         ) : null}
 
         <Card>
-          <SectionHeader title="Historique des ventes" />
+          <SectionHeader title={t('Historique des ventes')} />
           {sales.length === 0 ? (
-            <p className="py-4 text-center text-sm text-slate-500">Aucune vente pour ce client.</p>
+            <p className="py-4 text-center text-sm text-slate-500">{t('Aucune vente pour ce client.')}</p>
           ) : (
             <ul className="divide-y divide-slate-100">
               {sales.map((sale) => (

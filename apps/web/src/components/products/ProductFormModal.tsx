@@ -3,6 +3,8 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { ProductDto } from '@gestion/shared';
 import { DEFAULT_UNIT, MAX_UNIT_LENGTH, PRODUCT_UNITS } from '@/lib/labels';
+import { useT } from '@/lib/i18n';
+import { useSettings } from '@/lib/settings/SettingsContext';
 import { createProductLocal, updateProductLocal } from '@/lib/offline/repository';
 import { scheduleSync } from '@/lib/offline/sync';
 import { Alert } from '../ui/EmptyState';
@@ -28,16 +30,18 @@ interface FormState {
   lowStockThreshold: string;
 }
 
-const EMPTY: FormState = {
-  name: '',
-  sku: '',
-  category: '',
-  unit: DEFAULT_UNIT,
-  price: '',
-  costPrice: '',
-  stockQty: '0',
-  lowStockThreshold: '5',
-};
+function emptyForm(threshold: number): FormState {
+  return {
+    name: '',
+    sku: '',
+    category: '',
+    unit: DEFAULT_UNIT,
+    price: '',
+    costPrice: '',
+    stockQty: '0',
+    lowStockThreshold: String(threshold),
+  };
+}
 
 function toNumber(value: string): number | null {
   if (value.trim() === '') return null;
@@ -47,7 +51,9 @@ function toNumber(value: string): number | null {
 
 export function ProductFormModal({ open, onClose, product }: ProductFormModalProps) {
   const editing = Boolean(product);
-  const [form, setForm] = useState<FormState>(EMPTY);
+  const t = useT();
+  const { settings, currencySymbol } = useSettings();
+  const [form, setForm] = useState<FormState>(() => emptyForm(settings.lowStockThreshold));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const toast = useToast();
@@ -67,9 +73,9 @@ export function ProductFormModal({ open, onClose, product }: ProductFormModalPro
             stockQty: String(product.stockQty),
             lowStockThreshold: String(product.lowStockThreshold),
           }
-        : EMPTY,
+        : emptyForm(settings.lowStockThreshold),
     );
-  }, [open, product]);
+  }, [open, product, settings.lowStockThreshold]);
 
   const set = (key: keyof FormState) => (event: { target: { value: string } }) =>
     setForm((current) => ({ ...current, [key]: event.target.value }));
@@ -81,10 +87,10 @@ export function ProductFormModal({ open, onClose, product }: ProductFormModalPro
     const costPrice = toNumber(form.costPrice);
     const stockQty = toNumber(form.stockQty);
     const threshold = toNumber(form.lowStockThreshold);
-    if (price === null || Number.isNaN(price)) return setError('Indiquez un prix de vente valide.');
-    if (costPrice !== null && Number.isNaN(costPrice)) return setError('Le prix d’achat est invalide.');
-    if (!form.unit.trim()) return setError('Indiquez une unité (pièce, kg, sac…).');
-    if (form.unit.trim().length > MAX_UNIT_LENGTH) return setError(`L’unité ne doit pas dépasser ${MAX_UNIT_LENGTH} caractères.`);
+    if (price === null || Number.isNaN(price)) return setError(t('Indiquez un prix de vente valide.'));
+    if (costPrice !== null && Number.isNaN(costPrice)) return setError(t('Le prix d’achat est invalide.'));
+    if (!form.unit.trim()) return setError(t('Indiquez une unité (pièce, kg, sac…).'));
+    if (form.unit.trim().length > MAX_UNIT_LENGTH) return setError(t('L’unité ne doit pas dépasser {n} caractères.', { n: MAX_UNIT_LENGTH }));
     setSaving(true);
     try {
       if (product) {
@@ -95,7 +101,7 @@ export function ProductFormModal({ open, onClose, product }: ProductFormModalPro
           unit: form.unit,
           price,
           costPrice,
-          lowStockThreshold: threshold ?? 5,
+          lowStockThreshold: threshold ?? settings.lowStockThreshold,
         });
       } else {
         await createProductLocal({
@@ -106,14 +112,14 @@ export function ProductFormModal({ open, onClose, product }: ProductFormModalPro
           price,
           costPrice,
           stockQty: stockQty ?? 0,
-          lowStockThreshold: threshold ?? 5,
+          lowStockThreshold: threshold ?? settings.lowStockThreshold,
         });
       }
       scheduleSync();
-      toast.success(product ? 'Produit modifié.' : 'Produit ajouté.');
+      toast.success(product ? t('Produit modifié.') : t('Produit ajouté.'));
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Enregistrement impossible.');
+      setError(err instanceof Error ? err.message : t('Enregistrement impossible.'));
     } finally {
       setSaving(false);
     }
@@ -123,37 +129,37 @@ export function ProductFormModal({ open, onClose, product }: ProductFormModalPro
     <Modal
       open={open}
       onClose={onClose}
-      title={editing ? 'Modifier le produit' : 'Nouveau produit'}
-      description={editing ? 'La modification est enregistrée localement puis synchronisée.' : 'Le produit sera disponible immédiatement, même hors ligne.'}
+      title={editing ? t('Modifier le produit') : t('Nouveau produit')}
+      description={editing ? t('La modification est enregistrée localement puis synchronisée.') : t('Le produit sera disponible immédiatement, même hors ligne.')}
     >
       <form id="product-form" onSubmit={onSubmit} className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Input label="Nom du produit" value={form.name} onChange={set('name')} placeholder="Ex. Riz Makalioka 5 kg" required wrapperClassName="sm:col-span-2" />
-          <Input label="Code (SKU)" value={form.sku} onChange={set('sku')} placeholder="Ex. RIZ-5K" required />
-          <Input label="Catégorie" value={form.category} onChange={set('category')} placeholder="Ex. Épicerie" />
+          <Input label={t('Nom du produit')} value={form.name} onChange={set('name')} placeholder={t('Ex. Riz Makalioka 5 kg')} required wrapperClassName="sm:col-span-2" />
+          <Input label={t('Code (SKU)')} value={form.sku} onChange={set('sku')} placeholder={t('Ex. RIZ-5K')} required />
+          <Input label={t('Catégorie')} value={form.category} onChange={set('category')} placeholder={t('Ex. Épicerie')} />
           <Input
-            label="Unité"
+            label={t('Unité')}
             value={form.unit}
             onChange={set('unit')}
-            placeholder="Ex. sac, kg, pièce"
+            placeholder={t('Ex. sac, kg, pièce')}
             list="product-unit-options"
             maxLength={MAX_UNIT_LENGTH}
-            hint="Unité de vente et de stock (texte libre)."
+            hint={t('Unité de vente et de stock (texte libre).')}
             required
           />
-          <Input label="Prix de vente" type="number" min={0} step={1} value={form.price} onChange={set('price')} prefix="Ar" required />
-          <Input label="Prix d’achat (optionnel)" type="number" min={0} step={1} value={form.costPrice} onChange={set('costPrice')} prefix="Ar" />
+          <Input label={t('Prix de vente')} type="number" min={0} step={1} value={form.price} onChange={set('price')} prefix={currencySymbol} required />
+          <Input label={t('Prix d’achat (optionnel)')} type="number" min={0} step={1} value={form.costPrice} onChange={set('costPrice')} prefix={currencySymbol} />
           {!editing ? (
-            <Input label="Stock initial" type="number" min={0} step={1} value={form.stockQty} onChange={set('stockQty')} hint="Crée une entrée de stock." />
+            <Input label={t('Stock initial')} type="number" min={0} step={1} value={form.stockQty} onChange={set('stockQty')} hint={t('Crée une entrée de stock.')} />
           ) : null}
           <Input
-            label="Seuil de stock bas"
+            label={t('Seuil de stock bas')}
             type="number"
             min={0}
             step={1}
             value={form.lowStockThreshold}
             onChange={set('lowStockThreshold')}
-            hint="Alerte quand le stock atteint ce niveau."
+            hint={t('Alerte quand le stock atteint ce niveau.')}
           />
           <datalist id="product-unit-options">
             {PRODUCT_UNITS.map((unit) => (
@@ -165,10 +171,10 @@ export function ProductFormModal({ open, onClose, product }: ProductFormModalPro
       </form>
       <div className="mt-5 flex justify-end gap-2">
         <Button variant="outline" onClick={onClose} disabled={saving}>
-          Annuler
+          {t('Annuler')}
         </Button>
         <Button type="submit" form="product-form" loading={saving}>
-          {editing ? 'Enregistrer' : 'Créer le produit'}
+          {editing ? t('Enregistrer') : t('Créer le produit')}
         </Button>
       </div>
     </Modal>

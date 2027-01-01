@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { ProductDto } from '@gestion/shared';
 import { formatAr } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { adjustStockLocal } from '@/lib/offline/repository';
 import { scheduleSync } from '@/lib/offline/sync';
 import { Alert } from '../ui/EmptyState';
@@ -13,6 +14,7 @@ import { Modal } from '../ui/Modal';
 
 /** Ajustement d'inventaire : on saisit la quantité réelle, le delta est calculé. */
 export function StockAdjustModal({ open, onClose, product }: { open: boolean; onClose: () => void; product: ProductDto | null }) {
+  const t = useT();
   const [quantity, setQuantity] = useState('');
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -34,15 +36,15 @@ export function StockAdjustModal({ open, onClose, product }: { open: boolean; on
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
-    if (!Number.isFinite(parsed) || parsed < 0) return setError('Indiquez une quantité valide (entier positif ou zéro).');
+    if (!Number.isFinite(parsed) || parsed < 0) return setError(t('Indiquez une quantité valide (entier positif ou zéro).'));
     setSaving(true);
     try {
       await adjustStockLocal(product.id, parsed, reason.trim() || null);
       scheduleSync();
-      toast.success('Stock ajusté.');
+      toast.success(t('Stock ajusté.'));
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Ajustement impossible.');
+      setError(err instanceof Error ? err.message : t('Ajustement impossible.'));
     } finally {
       setSaving(false);
     }
@@ -52,19 +54,19 @@ export function StockAdjustModal({ open, onClose, product }: { open: boolean; on
     <Modal
       open={open}
       onClose={onClose}
-      title="Ajuster le stock"
+      title={t('Ajuster le stock')}
       description={`${product.name} · ${formatAr(product.price)} / ${product.unit}`}
       size="sm"
     >
       <form id="stock-form" onSubmit={onSubmit} className="space-y-4">
         <div className="flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3 text-sm">
-          <span className="text-slate-500">Stock actuel</span>
+          <span className="text-slate-500">{t('Stock actuel')}</span>
           <span className="font-semibold text-slate-900">
             {product.stockQty} {product.unit}
           </span>
         </div>
         <Input
-          label={`Quantité réelle en stock (${product.unit})`}
+          label={t('Quantité réelle en stock ({unit})', { unit: product.unit })}
           type="number"
           min={0}
           step={1}
@@ -73,20 +75,22 @@ export function StockAdjustModal({ open, onClose, product }: { open: boolean; on
           autoFocus
           required
         />
-        <Input label="Motif" value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Inventaire, casse, réception…" />
+        <Input label={t('Motif')} value={reason} onChange={(event) => setReason(event.target.value)} placeholder={t('Inventaire, casse, réception…')} />
         {delta !== 0 && Number.isFinite(parsed) ? (
           <p className={`text-sm font-medium ${delta > 0 ? 'text-emerald-700' : 'text-red-700'}`}>
-            {delta > 0 ? `Entrée de +${delta} ${product.unit}` : `Sortie de ${delta} ${product.unit}`} sur le stock.
+            {delta > 0
+              ? `${t('Entrée de +{n} {unit}', { n: delta, unit: product.unit })} ${t('sur le stock.')}`
+              : `${t('Sortie de {n} {unit}', { n: delta, unit: product.unit })} ${t('sur le stock.')}`}
           </p>
         ) : null}
         {error ? <Alert tone="error">{error}</Alert> : null}
       </form>
       <div className="mt-5 flex justify-end gap-2">
         <Button variant="outline" onClick={onClose} disabled={saving}>
-          Annuler
+          {t('Annuler')}
         </Button>
         <Button type="submit" form="stock-form" loading={saving} disabled={delta === 0 || !Number.isFinite(parsed)}>
-          Valider l’ajustement
+          {t('Valider l’ajustement')}
         </Button>
       </div>
     </Modal>

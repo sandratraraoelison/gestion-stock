@@ -13,6 +13,8 @@ import { Input, Select } from '@/components/ui/Input';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { addToCart, CartLine, cartItemCount, cartTotal, removeLine, setLineQuantity, toSaleLines } from '@/lib/domain/cart';
 import { formatAr } from '@/lib/format';
+import { useT } from '@/lib/i18n';
+import { useSettings } from '@/lib/settings/SettingsContext';
 import { useLiveQuery } from '@/lib/hooks/useLiveQuery';
 import { useSyncState } from '@/lib/hooks/useSyncState';
 import { createSaleLocal, listCustomers, listProducts } from '@/lib/offline/repository';
@@ -35,6 +37,8 @@ export default function NewSalePage() {
   const { user } = useAuth();
   const sync = useSyncState();
   const toast = useToast();
+  const t = useT();
+  const { currencySymbol } = useSettings();
   const { data: products, loading: loadingProducts } = useLiveQuery<ProductDto[]>(() => listProducts());
   const { data: customers } = useLiveQuery<CustomerDto[]>(() => listCustomers());
 
@@ -100,10 +104,10 @@ export default function NewSalePage() {
   const onSubmit = async () => {
     if (!user) return;
     setError(null);
-    if (lines.length === 0) return setError('Ajoutez au moins un produit au panier.');
-    if (!Number.isFinite(paidAmount) || paidAmount < 0) return setError('Le montant payé est invalide.');
-    if (paidAmount > total) return setError('Le montant payé dépasse le total de la vente.');
-    if (paidAmount < total && !customerId) return setError('Choisissez un client pour une vente à crédit.');
+    if (lines.length === 0) return setError(t('Ajoutez au moins un produit au panier.'));
+    if (!Number.isFinite(paidAmount) || paidAmount < 0) return setError(t('Le montant payé est invalide.'));
+    if (paidAmount > total) return setError(t('Le montant payé dépasse le total de la vente.'));
+    if (paidAmount < total && !customerId) return setError(t('Choisissez un client pour une vente à crédit.'));
 
     setSubmitting(true);
     try {
@@ -119,20 +123,20 @@ export default function NewSalePage() {
       );
       scheduleSync();
       setLastSale({ id: sale.id, number: sale.number, total: sale.total, remaining: sale.total - sale.paidAmount });
-      toast.success(`Vente ${sale.number} enregistrée.`);
+      toast.success(t('Vente {number} enregistrée.', { number: sale.number }));
       reset();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'La vente n’a pas pu être enregistrée.');
+      setError(err instanceof Error ? err.message : t('La vente n’a pas pu être enregistrée.'));
     } finally {
       setSubmitting(false);
     }
   };
 
-  if (loadingProducts) return <LoadingBlock label="Ouverture de la caisse…" />;
+  if (loadingProducts) return <LoadingBlock label={t('Ouverture de la caisse…')} />;
 
   return (
     <div>
-      <PageHeader title="Nouvelle vente" description="Choisissez les produits, encaissez, c’est enregistré." />
+      <PageHeader title={t('Nouvelle vente')} description={t('Choisissez les produits, encaissez, c’est enregistré.')} />
 
       {lastSale ? (
         <div className="mb-5">
@@ -141,13 +145,13 @@ export default function NewSalePage() {
               <span className="flex items-center gap-2">
                 <CheckCircle2 className="h-4 w-4" />
                 <span>
-                  Vente <strong>{lastSale.number}</strong> enregistrée — {formatAr(lastSale.total)}
-                  {lastSale.remaining > 0 ? `, reste à crédit ${formatAr(lastSale.remaining)}` : ''}.
-                  {!sync.online ? ' Elle sera synchronisée au retour du réseau.' : ''}
+                  {t('Vente {number} enregistrée — {total}', { number: lastSale.number, total: formatAr(lastSale.total) })}
+                  {lastSale.remaining > 0 ? t(', reste à crédit {amount}', { amount: formatAr(lastSale.remaining) }) : ''}.
+                  {!sync.online ? t(' Elle sera synchronisée au retour du réseau.') : ''}
                 </span>
               </span>
               <Link href={`/sales/${lastSale.id}`} className="font-semibold underline underline-offset-2">
-                Voir la vente
+                {t('Voir la vente')}
               </Link>
             </div>
           </Alert>
@@ -158,7 +162,7 @@ export default function NewSalePage() {
         <div className="mb-5">
           <Alert tone="warning">
             <span className="flex items-center gap-2">
-              <WifiOff className="h-4 w-4" /> Mode hors ligne : la vente sera enregistrée sur cet appareil et envoyée plus tard.
+              <WifiOff className="h-4 w-4" /> {t('Mode hors ligne : la vente sera enregistrée sur cet appareil et envoyée plus tard.')}
             </span>
           </Alert>
         </div>
@@ -170,17 +174,17 @@ export default function NewSalePage() {
           <div className="relative mb-4">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <Input
-              placeholder="Rechercher un produit…"
+              placeholder={t('Rechercher un produit…')}
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               className="pl-9"
-              aria-label="Rechercher un produit"
+              aria-label={t('Rechercher un produit')}
             />
           </div>
 
           {filteredProducts.length === 0 ? (
             <Card className="py-10 text-center text-sm text-slate-500">
-              {search ? 'Aucun produit ne correspond à cette recherche.' : 'Aucun produit. Ajoutez-en depuis la page Produits.'}
+              {search ? t('Aucun produit ne correspond à cette recherche.') : t('Aucun produit. Ajoutez-en depuis la page Produits.')}
             </Card>
           ) : (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
@@ -209,7 +213,11 @@ export default function NewSalePage() {
                     <span className="mt-2 text-sm font-bold text-brand-700">{formatAr(product.price)}</span>
                     <span className="text-[11px] text-slate-500">/ {product.unit}</span>
                     <span className={`mt-1 text-xs ${outOfStock ? 'font-medium text-red-600' : maxedOut ? 'text-amber-700' : 'text-slate-500'}`}>
-                      {outOfStock ? 'Rupture de stock' : maxedOut ? 'Stock maximum atteint' : `Stock : ${product.stockQty} ${product.unit}`}
+                      {outOfStock
+                        ? t('Rupture de stock')
+                        : maxedOut
+                          ? t('Stock maximum atteint')
+                          : t('Stock : {qty} {unit}', { qty: product.stockQty, unit: product.unit })}
                     </span>
                   </button>
                 );
@@ -222,14 +230,14 @@ export default function NewSalePage() {
         <Card className="h-fit lg:sticky lg:top-24">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
-              <ShoppingCart className="h-4 w-4 text-brand-600" /> Panier
+              <ShoppingCart className="h-4 w-4 text-brand-600" /> {t('Panier')}
             </h2>
-            {count > 0 ? <Badge tone="brand">{count} article{count > 1 ? 's' : ''}</Badge> : null}
+            {count > 0 ? <Badge tone="brand">{t('{n} article(s)', { n: count })}</Badge> : null}
           </div>
 
           {lines.length === 0 ? (
             <p className="rounded-xl border border-dashed border-slate-200 px-4 py-8 text-center text-sm text-slate-500">
-              Touchez un produit pour l’ajouter au panier.
+              {t('Touchez un produit pour l’ajouter au panier.')}
             </p>
           ) : (
             <ul className="divide-y divide-slate-100">
@@ -246,7 +254,7 @@ export default function NewSalePage() {
                       type="button"
                       onClick={() => setLines((current) => removeLine(current, line.productId))}
                       className="rounded-md p-1 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600"
-                      aria-label={`Retirer ${line.name}`}
+                      aria-label={t('Retirer {name}', { name: line.name })}
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -257,7 +265,7 @@ export default function NewSalePage() {
                         type="button"
                         onClick={() => changeQuantity(line.productId, line.quantity - 1)}
                         className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
-                        aria-label="Diminuer la quantité"
+                        aria-label={t('Diminuer la quantité')}
                       >
                         <Minus className="h-3.5 w-3.5" />
                       </button>
@@ -269,7 +277,7 @@ export default function NewSalePage() {
                         onClick={() => changeQuantity(line.productId, line.quantity + 1)}
                         disabled={line.quantity >= line.stockQty}
                         className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-                        aria-label="Augmenter la quantité"
+                        aria-label={t('Augmenter la quantité')}
                       >
                         <Plus className="h-3.5 w-3.5" />
                       </button>
@@ -283,12 +291,18 @@ export default function NewSalePage() {
 
           <div className="mt-4 space-y-4 border-t border-slate-100 pt-4">
             <Select
-              label="Client"
+              label={t('Client')}
               value={customerId}
               onChange={(event) => setCustomerId(event.target.value)}
-              hint={remaining > 0 && !customerId ? 'Un client est obligatoire pour vendre à crédit.' : customer && customer.creditBalance > 0 ? `Crédit actuel : ${formatAr(customer.creditBalance)}` : undefined}
+              hint={
+                remaining > 0 && !customerId
+                  ? t('Un client est obligatoire pour vendre à crédit.')
+                  : customer && customer.creditBalance > 0
+                    ? t('Crédit actuel : {amount}', { amount: formatAr(customer.creditBalance) })
+                    : undefined
+              }
             >
-              <option value="">Client de passage</option>
+              <option value="">{t('Client de passage')}</option>
               {(customers ?? []).map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.name}
@@ -297,17 +311,17 @@ export default function NewSalePage() {
             </Select>
 
             <div className="flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3">
-              <span className="text-sm font-medium text-slate-600">Total</span>
+              <span className="text-sm font-medium text-slate-600">{t('Total')}</span>
               <span className="text-xl font-bold text-slate-900">{formatAr(total)}</span>
             </div>
 
             <div>
               <Input
-                label="Montant payé"
+                label={t('Montant payé')}
                 type="number"
                 min={0}
                 step={1}
-                prefix="Ar"
+                prefix={currencySymbol}
                 value={paidInput}
                 onChange={(event) => {
                   setPaidTouched(true);
@@ -323,7 +337,7 @@ export default function NewSalePage() {
                     setPaidInput(String(total));
                   }}
                 >
-                  Tout payer
+                  {t('Tout payer')}
                 </Button>
                 <Button
                   size="sm"
@@ -333,7 +347,7 @@ export default function NewSalePage() {
                     setPaidInput('0');
                   }}
                 >
-                  Tout à crédit
+                  {t('Tout à crédit')}
                 </Button>
                 <Button
                   size="sm"
@@ -344,23 +358,23 @@ export default function NewSalePage() {
                     setPaidInput(String(Math.floor(total / 2)));
                   }}
                 >
-                  Moitié
+                  {t('Moitié')}
                 </Button>
               </div>
             </div>
 
             {remaining > 0 ? (
               <div className="flex items-center justify-between rounded-xl bg-amber-50 px-4 py-2.5 text-sm">
-                <span className="font-medium text-amber-800">Reste à crédit</span>
+                <span className="font-medium text-amber-800">{t('Reste à crédit')}</span>
                 <span className="font-bold text-amber-900">{formatAr(remaining)}</span>
               </div>
             ) : null}
 
             {Number.isFinite(paidAmount) && paidAmount > 0 ? (
-              <Select label="Mode de paiement" value={method} onChange={(event) => setMethod(event.target.value as PaymentMethod)}>
+              <Select label={t('Mode de paiement')} value={method} onChange={(event) => setMethod(event.target.value as PaymentMethod)}>
                 {PAYMENT_METHODS.map((option) => (
                   <option key={option.value} value={option.value}>
-                    {option.label}
+                    {t(option.label)}
                   </option>
                 ))}
               </Select>
@@ -369,7 +383,7 @@ export default function NewSalePage() {
             {error ? <Alert tone="error">{error}</Alert> : null}
 
             <Button size="lg" fullWidth onClick={onSubmit} loading={submitting} disabled={lines.length === 0}>
-              Valider la vente · {formatAr(total)}
+              {t('Valider la vente · {total}', { total: formatAr(total) })}
             </Button>
           </div>
         </Card>

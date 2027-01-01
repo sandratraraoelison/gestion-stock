@@ -13,6 +13,7 @@ import { useToast } from '@/components/ui/Toast';
 import { Input } from '@/components/ui/Input';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { formatAr } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { useLiveQuery } from '@/lib/hooks/useLiveQuery';
 import { deleteProductLocal, listProducts } from '@/lib/offline/repository';
 import { scheduleSync } from '@/lib/offline/sync';
@@ -20,6 +21,7 @@ import { scheduleSync } from '@/lib/offline/sync';
 export default function ProductsPage() {
   const { user } = useAuth();
   const isOwner = user?.role === 'OWNER';
+  const t = useT();
   const { data: products, loading } = useLiveQuery<ProductDto[]>(() => listProducts());
   const [search, setSearch] = useState('');
   const [formOpen, setFormOpen] = useState(false);
@@ -48,29 +50,29 @@ export default function ProductsPage() {
   };
 
   const onDelete = async (product: ProductDto) => {
-    if (!window.confirm(`Supprimer « ${product.name} » ? L’historique des ventes est conservé.`)) return;
+    if (!window.confirm(t('Supprimer « {name} » ? L’historique des ventes est conservé.', { name: product.name }))) return;
     setError(null);
     try {
       await deleteProductLocal(product.id);
       scheduleSync();
-      toast.success('Produit supprimé.');
+      toast.success(t('Produit supprimé.'));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Suppression impossible.');
-      toast.error(err instanceof Error ? err.message : 'Suppression impossible.');
+      setError(err instanceof Error ? err.message : t('Suppression impossible.'));
+      toast.error(err instanceof Error ? err.message : t('Suppression impossible.'));
     }
   };
 
-  if (loading) return <LoadingBlock label="Chargement des produits…" />;
+  if (loading) return <LoadingBlock label={t('Chargement des produits…')} />;
 
   return (
     <div>
       <PageHeader
-        title="Produits"
-        description="Catalogue, prix et niveaux de stock."
+        title={t('Produits')}
+        description={t('Catalogue, prix et niveaux de stock.')}
         action={
           isOwner ? (
             <Button onClick={openCreate}>
-              <Plus className="h-4 w-4" /> Nouveau produit
+              <Plus className="h-4 w-4" /> {t('Nouveau produit')}
             </Button>
           ) : undefined
         }
@@ -78,7 +80,7 @@ export default function ProductsPage() {
 
       {!isOwner ? (
         <div className="mb-4">
-          <Alert tone="info">Votre rôle de vendeur donne accès au catalogue en lecture seule. Seul le patron peut modifier les produits et les stocks.</Alert>
+          <Alert tone="info">{t('Votre rôle de vendeur donne accès au catalogue en lecture seule. Seul le patron peut modifier les produits et les stocks.')}</Alert>
         </div>
       ) : null}
 
@@ -92,11 +94,11 @@ export default function ProductsPage() {
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <Input
-            placeholder="Rechercher par nom, code ou catégorie…"
+            placeholder={t('Rechercher par nom, code ou catégorie…')}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             className="pl-9"
-            aria-label="Rechercher un produit"
+            aria-label={t('Rechercher un produit')}
           />
         </div>
       </div>
@@ -104,12 +106,12 @@ export default function ProductsPage() {
       {filtered.length === 0 ? (
         <EmptyState
           icon={<Package className="h-5 w-5" />}
-          title={search ? 'Aucun produit trouvé' : 'Votre catalogue est vide'}
-          description={search ? 'Essayez un autre mot-clé.' : 'Ajoutez votre premier produit pour commencer à vendre.'}
+          title={search ? t('Aucun produit trouvé') : t('Votre catalogue est vide')}
+          description={search ? t('Essayez un autre mot-clé.') : t('Ajoutez votre premier produit pour commencer à vendre.')}
           action={
             isOwner && !search ? (
               <Button onClick={openCreate}>
-                <Plus className="h-4 w-4" /> Nouveau produit
+                <Plus className="h-4 w-4" /> {t('Nouveau produit')}
               </Button>
             ) : undefined
           }
@@ -121,11 +123,11 @@ export default function ProductsPage() {
             <table className="w-full text-left text-sm">
               <thead className="border-b border-slate-100 bg-slate-50/70 text-xs uppercase tracking-wide text-slate-500">
                 <tr>
-                  <th className="px-5 py-3 font-medium">Produit</th>
-                  <th className="px-4 py-3 font-medium">Code</th>
-                  <th className="px-4 py-3 text-right font-medium">Prix</th>
-                  <th className="px-4 py-3 font-medium">Stock</th>
-                  {isOwner ? <th className="px-5 py-3 text-right font-medium">Actions</th> : null}
+                  <th className="px-5 py-3 font-medium">{t('Produit')}</th>
+                  <th className="px-4 py-3 font-medium">{t('Code')}</th>
+                  <th className="px-4 py-3 text-right font-medium">{t('Prix')}</th>
+                  <th className="px-4 py-3 font-medium">{t('Stock')}</th>
+                  {isOwner ? <th className="px-5 py-3 text-right font-medium">{t('Actions')}</th> : null}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -148,13 +150,13 @@ export default function ProductsPage() {
                     {isOwner ? (
                       <td className="px-5 py-3.5">
                         <div className="flex justify-end gap-1">
-                          <Button variant="ghost" size="sm" onClick={() => setStockProduct(product)} title="Ajuster le stock" aria-label={`Ajuster le stock de ${product.name}`}>
-                            <SlidersHorizontal className="h-4 w-4" /> Stock
+                          <Button variant="ghost" size="sm" onClick={() => setStockProduct(product)} title={t('Ajuster le stock')} aria-label={t('Ajuster le stock de {name}', { name: product.name })}>
+                            <SlidersHorizontal className="h-4 w-4" /> {t('Stock')}
                           </Button>
-                          <Button variant="ghost" size="sm" onClick={() => openEdit(product)} title="Modifier" aria-label={`Modifier ${product.name}`}>
+                          <Button variant="ghost" size="sm" onClick={() => openEdit(product)} title={t('Modifier')} aria-label={t('Modifier {name}', { name: product.name })}>
                             <Pencil className="h-4 w-4" />
                           </Button>
-                          <Button variant="ghost" size="sm" className="hover:text-red-600" onClick={() => onDelete(product)} title="Supprimer" aria-label={`Supprimer ${product.name}`}>
+                          <Button variant="ghost" size="sm" className="hover:text-red-600" onClick={() => onDelete(product)} title={t('Supprimer')} aria-label={t('Supprimer {name}', { name: product.name })}>
                             <Trash2 className="h-4 w-4" />
                           </Button>
                         </div>
@@ -187,13 +189,13 @@ export default function ProductsPage() {
                   <StockBadge stockQty={product.stockQty} threshold={product.lowStockThreshold} unit={product.unit} />
                   {isOwner ? (
                     <div className="flex gap-1">
-                      <Button variant="outline" size="sm" onClick={() => setStockProduct(product)} aria-label={`Ajuster le stock de ${product.name}`}>
-                        <SlidersHorizontal className="h-3.5 w-3.5" /> Stock
+                      <Button variant="outline" size="sm" onClick={() => setStockProduct(product)} aria-label={t('Ajuster le stock de {name}', { name: product.name })}>
+                        <SlidersHorizontal className="h-3.5 w-3.5" /> {t('Stock')}
                       </Button>
-                      <Button variant="outline" size="sm" onClick={() => openEdit(product)} aria-label={`Modifier ${product.name}`}>
+                      <Button variant="outline" size="sm" onClick={() => openEdit(product)} aria-label={t('Modifier {name}', { name: product.name })}>
                         <Pencil className="h-3.5 w-3.5" />
                       </Button>
-                      <Button variant="outline" size="sm" className="text-red-600" onClick={() => onDelete(product)} aria-label={`Supprimer ${product.name}`}>
+                      <Button variant="outline" size="sm" className="text-red-600" onClick={() => onDelete(product)} aria-label={t('Supprimer {name}', { name: product.name })}>
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
                     </div>

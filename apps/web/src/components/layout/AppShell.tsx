@@ -9,10 +9,13 @@ import {
   Package,
   Plus,
   ReceiptText,
+  Settings,
   ShoppingCart,
   Users,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth/AuthContext';
+import { useT } from '@/lib/i18n';
+import { useSettings } from '@/lib/settings/SettingsContext';
 import { LoadingBlock } from '../ui/EmptyState';
 import { Logo } from '../Logo';
 import { SyncBadge } from './SyncBadge';
@@ -31,10 +34,13 @@ const NAV_ITEMS: NavItem[] = [
   { href: '/products', label: 'Produits', shortLabel: 'Produits', icon: Package },
   { href: '/sales', label: 'Ventes', shortLabel: 'Ventes', icon: ReceiptText },
   { href: '/customers', label: 'Clients', shortLabel: 'Clients', icon: Users },
+  { href: '/settings', label: 'Paramètres', shortLabel: 'Réglages', icon: Settings },
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, ready, logout } = useAuth();
+  const { settings } = useSettings();
+  const t = useT();
   const router = useRouter();
   const pathname = usePathname();
   const [showSyncPanel, setShowSyncPanel] = useState(false);
@@ -62,11 +68,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   if (!ready || !user) {
     return (
       <div className="flex min-h-screen items-center justify-center">
-        <LoadingBlock label="Ouverture de la boutique…" />
+        <LoadingBlock label={t('Ouverture de la boutique…')} />
       </div>
     );
   }
 
+  const shopName = settings.shopName.trim() || user.shopName;
   const isActive = (href: string) => (href === '/sales' ? pathname === '/sales' || /^\/sales\/[^n]/.test(pathname) : pathname === href || pathname.startsWith(`${href}/`));
   const initials = user.name
     .split(' ')
@@ -80,7 +87,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Barre latérale (bureau) */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-slate-200 bg-white lg:flex">
         <div className="flex h-16 items-center border-b border-slate-100 px-5">
-          <Link href="/dashboard" aria-label="Accueil Duka">
+          <Link href="/dashboard" aria-label={t('Accueil Duka')}>
             <Logo />
           </Link>
         </div>
@@ -90,12 +97,12 @@ export function AppShell({ children }: { children: ReactNode }) {
             href="/sales/new"
             className="flex h-11 items-center justify-center gap-2 rounded-xl bg-brand-600 text-sm font-semibold text-white shadow-sm shadow-brand-600/25 transition-colors hover:bg-brand-700"
           >
-            <Plus className="h-4 w-4" /> Nouvelle vente
+            <Plus className="h-4 w-4" /> {t('Nouvelle vente')}
             <kbd className="ml-1 rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-medium">Ctrl K</kbd>
           </Link>
         </div>
 
-        <nav className="flex-1 space-y-1 px-3 py-4" aria-label="Navigation principale">
+        <nav className="flex-1 space-y-1 px-3 py-4" aria-label={t('Navigation principale')}>
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = isActive(item.href);
@@ -108,7 +115,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 }`}
               >
                 <Icon className={`h-[18px] w-[18px] ${active ? 'text-brand-600' : 'text-slate-400'}`} />
-                {item.label}
+                {t(item.label)}
               </Link>
             );
           })}
@@ -122,15 +129,15 @@ export function AppShell({ children }: { children: ReactNode }) {
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-slate-900">{user.name}</p>
               <p className="truncate text-xs text-slate-500">
-                {user.shopName} · {user.role === 'OWNER' ? 'Patron' : 'Vendeur'}
+                {shopName} · {t(user.role === 'OWNER' ? 'Patron' : 'Vendeur')}
               </p>
             </div>
             <button
               type="button"
               onClick={logout}
               className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-red-600"
-              title="Se déconnecter"
-              aria-label="Se déconnecter"
+              title={t('Se déconnecter')}
+              aria-label={t('Se déconnecter')}
             >
               <LogOut className="h-4 w-4" />
             </button>
@@ -140,16 +147,23 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* En-tête mobile */}
       <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-slate-200 bg-white/90 px-4 backdrop-blur lg:hidden">
-        <Link href="/dashboard" aria-label="Accueil Duka">
+        <Link href="/dashboard" aria-label={t('Accueil Duka')}>
           <Logo size="sm" />
         </Link>
         <div className="flex items-center gap-2">
           <SyncBadge />
+          <Link
+            href="/settings"
+            className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
+            aria-label={t('Paramètres')}
+          >
+            <Settings className="h-4 w-4" />
+          </Link>
           <button
             type="button"
             onClick={logout}
             className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-red-600"
-            aria-label="Se déconnecter"
+            aria-label={t('Se déconnecter')}
           >
             <LogOut className="h-4 w-4" />
           </button>
@@ -160,8 +174,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         {/* Barre supérieure (bureau) */}
         <header className="sticky top-0 z-20 hidden h-16 items-center justify-between border-b border-slate-200 bg-white/80 px-8 backdrop-blur lg:flex">
           <p className="text-sm text-slate-500">
-            {user.shopName} <span className="mx-1.5 text-slate-300">/</span>
-            <span className="font-medium text-slate-800">{user.role === 'OWNER' ? 'Espace patron' : 'Espace vendeur'}</span>
+            {shopName} <span className="mx-1.5 text-slate-300">/</span>
+            <span className="font-medium text-slate-800">{t(user.role === 'OWNER' ? 'Espace patron' : 'Espace vendeur')}</span>
           </p>
           <SyncBadge />
         </header>
@@ -171,8 +185,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Navigation mobile */}
       <nav
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
-        aria-label="Navigation mobile"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+        aria-label={t('Navigation mobile')}
       >
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
@@ -181,14 +195,14 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Link
               key={item.href}
               href={item.href}
-              className={`flex flex-col items-center gap-0.5 py-2.5 text-[11px] font-medium ${
+              className={`flex flex-col items-center gap-0.5 py-2.5 text-[10px] font-medium ${
                 active ? 'text-brand-700' : 'text-slate-500'
               }`}
             >
-              <span className={`flex h-7 w-12 items-center justify-center rounded-full ${active ? 'bg-brand-50' : ''}`}>
+              <span className={`flex h-7 w-11 items-center justify-center rounded-full ${active ? 'bg-brand-50' : ''}`}>
                 <Icon className="h-[18px] w-[18px]" />
               </span>
-              {item.shortLabel}
+              {t(item.shortLabel)}
             </Link>
           );
         })}

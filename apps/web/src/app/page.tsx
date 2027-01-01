@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, CloudOff, FileText, ShieldCheck, Sparkles, WifiOff } from 'lucide-react';
 import { useAuth } from '@/lib/auth/AuthContext';
+import { useT } from '@/lib/i18n';
 import { Logo } from '@/components/Logo';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -31,6 +32,7 @@ type Mode = 'login' | 'register';
 
 export default function LoginPage() {
   const { user, ready, busy, login, register, loginDemo } = useAuth();
+  const t = useT();
   const router = useRouter();
   const [mode, setMode] = useState<Mode>('login');
   const [email, setEmail] = useState('');
@@ -50,13 +52,13 @@ export default function LoginPage() {
       if (mode === 'login') await login(email, password);
       else {
         if (!name.trim() || !shopName.trim()) {
-          setError('Renseignez votre nom et le nom de la boutique.');
+          setError(t('Renseignez votre nom et le nom de la boutique.'));
           return;
         }
         await register({ name, email, password, shopName });
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Connexion impossible.');
+      setError(err instanceof Error ? err.message : t('Connexion impossible.'));
     }
   };
 
@@ -65,7 +67,7 @@ export default function LoginPage() {
     try {
       await loginDemo();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Impossible de créer la boutique de démonstration.');
+      setError(err instanceof Error ? err.message : t('Impossible de créer la boutique de démonstration.'));
     }
   };
 
@@ -87,11 +89,10 @@ export default function LoginPage() {
 
         <div className="relative max-w-lg">
           <h1 className="text-4xl font-bold leading-tight tracking-tight xl:text-5xl">
-            La gestion de votre boutique, même quand le réseau coupe.
+            {t('La gestion de votre boutique, même quand le réseau coupe.')}
           </h1>
           <p className="mt-4 text-base leading-relaxed text-brand-100">
-            Stock, ventes, factures et crédits clients. Une caisse qui fonctionne hors ligne et se synchronise dès que la
-            connexion revient.
+            {t('Stock, ventes, factures et crédits clients. Une caisse qui fonctionne hors ligne et se synchronise dès que la connexion revient.')}
           </p>
 
           <ul className="mt-10 space-y-5">
@@ -103,8 +104,8 @@ export default function LoginPage() {
                     <Icon className="h-5 w-5 text-brand-100" />
                   </span>
                   <div>
-                    <p className="font-semibold">{feature.title}</p>
-                    <p className="mt-0.5 text-sm leading-relaxed text-brand-100/90">{feature.text}</p>
+                    <p className="font-semibold">{t(feature.title)}</p>
+                    <p className="mt-0.5 text-sm leading-relaxed text-brand-100/90">{t(feature.text)}</p>
                   </div>
                 </li>
               );
@@ -113,7 +114,7 @@ export default function LoginPage() {
         </div>
 
         <p className="relative flex items-center gap-2 text-xs text-brand-200/80">
-          <CloudOff className="h-3.5 w-3.5" /> Pensé pour les petits commerces de Madagascar.
+          <CloudOff className="h-3.5 w-3.5" /> {t('Pensé pour les petits commerces de Madagascar.')}
         </p>
       </section>
 
@@ -125,12 +126,12 @@ export default function LoginPage() {
           </div>
 
           <h2 className="text-2xl font-bold tracking-tight text-slate-900">
-            {mode === 'login' ? 'Content de vous revoir' : 'Créez votre boutique'}
+            {mode === 'login' ? t('Content de vous revoir') : t('Créez votre boutique')}
           </h2>
           <p className="mt-1.5 text-sm text-slate-500">
             {mode === 'login'
-              ? 'Connectez-vous pour retrouver votre stock et vos ventes.'
-              : 'Votre boutique est prête en quelques secondes, sans configuration.'}
+              ? t('Connectez-vous pour retrouver votre stock et vos ventes.')
+              : t('Votre boutique est prête en quelques secondes, sans configuration.')}
           </p>
 
           <Button
@@ -142,44 +143,44 @@ export default function LoginPage() {
             loading={busy && !email}
             disabled={busy}
           >
-            <Sparkles className="h-4 w-4" /> Tester sans compte
+            <Sparkles className="h-4 w-4" /> {t('Tester sans compte')}
             <ArrowRight className="h-4 w-4" />
           </Button>
           <p className="mt-2 text-center text-xs text-slate-500">
-            Ouvre une boutique de démo déjà remplie (produits, ventes, crédits).
+            {t('Ouvre une boutique de démo déjà remplie (produits, ventes, crédits).')}
           </p>
 
           <div className="my-6 flex items-center gap-3 text-xs text-slate-400">
             <span className="h-px flex-1 bg-slate-200" />
-            ou avec un compte
+            {t('ou avec un compte')}
             <span className="h-px flex-1 bg-slate-200" />
           </div>
 
           <form onSubmit={onSubmit} className="space-y-4">
             {mode === 'register' ? (
               <>
-                <Input label="Votre nom" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex. Hanitra Rasoa" autoComplete="name" required />
+                <Input label={t('Votre nom')} value={name} onChange={(e) => setName(e.target.value)} placeholder={t('Ex. Hanitra Rasoa')} autoComplete="name" required />
                 <Input
-                  label="Nom de la boutique"
+                  label={t('Nom de la boutique')}
                   value={shopName}
                   onChange={(e) => setShopName(e.target.value)}
-                  placeholder="Ex. Épicerie Tsiky"
+                  placeholder={t('Ex. Épicerie Tsiky')}
                   autoComplete="organization"
                   required
                 />
               </>
             ) : null}
             <Input
-              label="Adresse e-mail"
+              label={t('Adresse e-mail')}
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="vous@exemple.mg"
+              placeholder={t('vous@exemple.mg')}
               autoComplete="email"
               required
             />
             <Input
-              label="Mot de passe"
+              label={t('Mot de passe')}
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -192,12 +193,12 @@ export default function LoginPage() {
             {error ? <Alert tone="error">{error}</Alert> : null}
 
             <Button type="submit" variant="secondary" size="lg" fullWidth loading={busy && !!email} disabled={busy}>
-              {mode === 'login' ? 'Se connecter' : 'Créer ma boutique'}
+              {mode === 'login' ? t('Se connecter') : t('Créer ma boutique')}
             </Button>
           </form>
 
           <p className="mt-6 text-center text-sm text-slate-600">
-            {mode === 'login' ? 'Pas encore de boutique ?' : 'Vous avez déjà un compte ?'}{' '}
+            {mode === 'login' ? t('Pas encore de boutique ?') : t('Vous avez déjà un compte ?')}{' '}
             <button
               type="button"
               className="font-semibold text-brand-700 hover:text-brand-800"
@@ -206,12 +207,12 @@ export default function LoginPage() {
                 setError(null);
               }}
             >
-              {mode === 'login' ? 'Créer un compte' : 'Se connecter'}
+              {mode === 'login' ? t('Créer un compte') : t('Se connecter')}
             </button>
           </p>
 
           <p className="mt-8 text-center text-xs text-slate-400">
-            Installez Duka depuis le menu de votre navigateur pour l’utiliser comme une application.
+            {t('Installez Duka depuis le menu de votre navigateur pour l’utiliser comme une application.')}
           </p>
         </div>
       </section>

@@ -1,6 +1,9 @@
+'use client';
+
 import { ReactNode } from 'react';
 import { SaleStatus } from '@gestion/shared';
 import { SaleSyncState } from '@/lib/offline/overlay';
+import { useT } from '@/lib/i18n';
 
 type Tone = 'neutral' | 'success' | 'warning' | 'danger' | 'info' | 'brand';
 
@@ -28,8 +31,9 @@ const STATUS_LABELS: Record<SaleStatus, { label: string; tone: Tone }> = {
 };
 
 export function SaleStatusBadge({ status }: { status: SaleStatus }) {
+  const t = useT();
   const config = STATUS_LABELS[status] ?? { label: status, tone: 'neutral' as Tone };
-  return <Badge tone={config.tone}>{config.label}</Badge>;
+  return <Badge tone={config.tone}>{t(config.label)}</Badge>;
 }
 
 const SYNC_LABELS: Record<SaleSyncState, { label: string; tone: Tone }> = {
@@ -39,14 +43,16 @@ const SYNC_LABELS: Record<SaleSyncState, { label: string; tone: Tone }> = {
 };
 
 export function SyncStateBadge({ state }: { state: SaleSyncState }) {
+  const t = useT();
   if (state === 'synced') return null;
   const config = SYNC_LABELS[state];
-  return <Badge tone={config.tone}>{config.label}</Badge>;
+  return <Badge tone={config.tone}>{t(config.label)}</Badge>;
 }
 
 export function StockBadge({ stockQty, threshold, unit }: { stockQty: number; threshold: number; unit?: string }) {
+  const t = useT();
   const suffix = unit ? ` ${unit}` : '';
-  if (stockQty <= 0) return <Badge tone="danger">Rupture</Badge>;
-  if (stockQty <= threshold) return <Badge tone="warning">Stock bas · {stockQty}{suffix}</Badge>;
-  return <Badge tone="success">{stockQty}{suffix} en stock</Badge>;
+  if (stockQty <= 0) return <Badge tone="danger">{t('Rupture')}</Badge>;
+  if (stockQty <= threshold) return <Badge tone="warning">{t('Stock bas · {qty}', { qty: `${stockQty}${suffix}` })}</Badge>;
+  return <Badge tone="success">{t('{qty} en stock', { qty: `${stockQty}${suffix}` })}</Badge>;
 }

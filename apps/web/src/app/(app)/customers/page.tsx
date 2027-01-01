@@ -11,6 +11,7 @@ import { Card, PageHeader } from '@/components/ui/Card';
 import { EmptyState, LoadingBlock } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/Input';
 import { formatAr } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import { useLiveQuery } from '@/lib/hooks/useLiveQuery';
 import { listCustomers } from '@/lib/offline/repository';
 
@@ -25,6 +26,7 @@ function initials(name: string): string {
 }
 
 export default function CustomersPage() {
+  const t = useT();
   const { data: customers, loading } = useLiveQuery<CustomerDto[]>(() => listCustomers());
   const [search, setSearch] = useState('');
   const [formOpen, setFormOpen] = useState(false);
@@ -40,16 +42,20 @@ export default function CustomersPage() {
 
   const totalCredit = (customers ?? []).reduce((sum, customer) => sum + customer.creditBalance, 0);
 
-  if (loading) return <LoadingBlock label="Chargement des clients…" />;
+  if (loading) return <LoadingBlock label={t('Chargement des clients…')} />;
 
   return (
     <div>
       <PageHeader
-        title="Clients"
-        description={customers && customers.length > 0 ? `${customers.length} client(s) · ${formatAr(totalCredit)} de crédit en cours` : 'Fiches clients et suivi des crédits.'}
+        title={t('Clients')}
+        description={
+          customers && customers.length > 0
+            ? t('{n} client(s) · {amount} de crédit en cours', { n: customers.length, amount: formatAr(totalCredit) })
+            : t('Fiches clients et suivi des crédits.')
+        }
         action={
           <Button onClick={() => setFormOpen(true)}>
-            <Plus className="h-4 w-4" /> Nouveau client
+            <Plus className="h-4 w-4" /> {t('Nouveau client')}
           </Button>
         }
       />
@@ -58,11 +64,11 @@ export default function CustomersPage() {
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <Input
-            placeholder="Nom, téléphone, quartier…"
+            placeholder={t('Nom, téléphone, quartier…')}
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             className="pl-9"
-            aria-label="Rechercher un client"
+            aria-label={t('Rechercher un client')}
           />
         </div>
       </div>
@@ -70,12 +76,12 @@ export default function CustomersPage() {
       {filtered.length === 0 ? (
         <EmptyState
           icon={<Users className="h-5 w-5" />}
-          title={search ? 'Aucun client trouvé' : 'Aucun client enregistré'}
-          description={search ? 'Essayez un autre mot-clé.' : 'Ajoutez un client pour suivre ses crédits et ses ventes.'}
+          title={search ? t('Aucun client trouvé') : t('Aucun client enregistré')}
+          description={search ? t('Essayez un autre mot-clé.') : t('Ajoutez un client pour suivre ses crédits et ses ventes.')}
           action={
             !search ? (
               <Button onClick={() => setFormOpen(true)}>
-                <Plus className="h-4 w-4" /> Nouveau client
+                <Plus className="h-4 w-4" /> {t('Nouveau client')}
               </Button>
             ) : undefined
           }
@@ -96,18 +102,18 @@ export default function CustomersPage() {
                         <Phone className="h-3 w-3" /> {customer.phone}
                       </>
                     ) : (
-                      'Pas de téléphone'
+                      t('Pas de téléphone')
                     )}
                     {customer.address ? ` · ${customer.address}` : ''}
                   </p>
                 </div>
                 {customer.creditBalance > 0 ? (
                   <div className="shrink-0 text-right">
-                    <Badge tone="warning">Crédit</Badge>
+                    <Badge tone="warning">{t('Crédit')}</Badge>
                     <p className="mt-1 text-sm font-semibold text-amber-800">{formatAr(customer.creditBalance)}</p>
                   </div>
                 ) : (
-                  <Badge tone="success">À jour</Badge>
+                  <Badge tone="success">{t('À jour')}</Badge>
                 )}
               </Card>
             </Link>
