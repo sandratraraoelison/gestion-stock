@@ -160,6 +160,8 @@ const EN: Record<string, string> = {
   'Retours et questions': 'Feedback and questions',
   'Un problème, une idée ou une question ? Écrivez-nous.': 'A problem, an idea or a question? Write to us.',
   'Nous contacter sur {channel}': 'Contact us on {channel}',
+  'Envoyer un e-mail': 'Send an email',
+  'Écrire sur WhatsApp': 'Message on WhatsApp',
   'Décrivez le problème ou la question. Une réponse arrive dès que possible.':
     'Describe the problem or question. An answer comes as soon as possible.',
   '© {year} {name}. Tous droits réservés.': '© {year} {name}. All rights reserved.',

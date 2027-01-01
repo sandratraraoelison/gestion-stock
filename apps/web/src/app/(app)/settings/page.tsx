@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { Bell, Check, Globe, LifeBuoy, ListChecks, Moon, Palette, Percent, RotateCcw, Save, Store, Sun } from 'lucide-react';
-import { CONTACT_LABEL, CONTACT_URL, COPYRIGHT_HOLDER } from '@/lib/contact';
+import { Bell, Check, Globe, ListChecks, Mail, Moon, Palette, Percent, Phone, RotateCcw, Save, Store, Sun } from 'lucide-react';
+import { CONTACT_EMAIL, CONTACT_PHONE_DISPLAY, CONTACT_PHONE_LINK, COPYRIGHT_HOLDER } from '@/lib/contact';
 import { notificationPermission, requestNotificationPermission } from '@/lib/notifications';
 import { vatFromGross } from '@/lib/domain/vat';
 import { useAuth } from '@/lib/auth/AuthContext';
@@ -345,14 +345,32 @@ export default function SettingsPage() {
             title={t('Retours et questions')}
             description={t('Un problème, une idée ou une question ? Écrivez-nous.')}
           />
-          <div className="flex flex-wrap items-center gap-3">
-            <a href={CONTACT_URL} target="_blank" rel="noreferrer">
-              <Button variant="outline">
-                <LifeBuoy className="h-4 w-4" /> {t('Nous contacter sur {channel}', { channel: CONTACT_LABEL })}
-              </Button>
-            </a>
-            <span className="text-xs text-slate-500">{t('Décrivez le problème ou la question. Une réponse arrive dès que possible.')}</span>
-          </div>
+          <ul className="space-y-2 text-sm">
+            <li className="flex flex-wrap items-center justify-between gap-2">
+              <a href={`mailto:${CONTACT_EMAIL}`} className="flex items-center gap-2 text-slate-700 hover:text-brand-700">
+                <Mail className="h-4 w-4 text-slate-400" /> {CONTACT_EMAIL}
+              </a>
+              <a href={`mailto:${CONTACT_EMAIL}`} className="text-xs font-medium text-brand-700 hover:underline">
+                {t('Envoyer un e-mail')}
+              </a>
+            </li>
+            <li className="flex flex-wrap items-center justify-between gap-2">
+              <a href={`tel:${CONTACT_PHONE_LINK}`} className="flex items-center gap-2 text-slate-700 hover:text-brand-700">
+                <Phone className="h-4 w-4 text-slate-400" /> {CONTACT_PHONE_DISPLAY}
+              </a>
+              <a
+                href={`https://wa.me/${CONTACT_PHONE_LINK.replace('+', '')}`}
+                target="_blank"
+                rel="noreferrer"
+                className="text-xs font-medium text-brand-700 hover:underline"
+              >
+                {t('Écrire sur WhatsApp')}
+              </a>
+            </li>
+          </ul>
+          <p className="mt-3 text-xs text-slate-500">
+            {t('Décrivez le problème ou la question. Une réponse arrive dès que possible.')}
+          </p>
         </Card>
 
         <Card>
