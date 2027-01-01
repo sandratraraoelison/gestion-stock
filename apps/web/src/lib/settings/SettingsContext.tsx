@@ -15,6 +15,10 @@ export interface AppSettings {
   shopName: string;
   /** Seuil de stock bas proposé par défaut à la création d'un produit. */
   lowStockThreshold: number;
+  /** Affiche la ventilation TVA dans les ventes (prix TTC). */
+  vatEnabled: boolean;
+  /** Taux de TVA en pourcentage (ex. 20 pour 20 %). */
+  vatRate: number;
 }
 
 export const SETTINGS_STORAGE_KEY = 'duka.settings';
@@ -25,6 +29,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   theme: 'light',
   shopName: '',
   lowStockThreshold: 5,
+  vatEnabled: false,
+  vatRate: 20,
 };
 
 interface SettingsContextValue {
@@ -45,7 +51,10 @@ function sanitize(raw: unknown): AppSettings {
   const shopName = typeof value.shopName === 'string' ? value.shopName.slice(0, 80) : '';
   const threshold = Number(value.lowStockThreshold);
   const lowStockThreshold = Number.isFinite(threshold) && threshold >= 0 ? Math.trunc(threshold) : DEFAULT_SETTINGS.lowStockThreshold;
-  return { currency, language, theme, shopName, lowStockThreshold };
+  const vatEnabled = value.vatEnabled === true;
+  const rate = Number(value.vatRate);
+  const vatRate = Number.isFinite(rate) && rate >= 0 && rate <= 100 ? Math.round(rate * 100) / 100 : DEFAULT_SETTINGS.vatRate;
+  return { currency, language, theme, shopName, lowStockThreshold, vatEnabled, vatRate };
 }
 
 function loadSettings(): AppSettings {

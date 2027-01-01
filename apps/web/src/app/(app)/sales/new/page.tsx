@@ -13,6 +13,7 @@ import { Input, Select } from '@/components/ui/Input';
 import { PageSizeSelect, Pagination } from '@/components/ui/Pagination';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { addToCart, CartLine, cartItemCount, cartTotal, removeLine, setLineQuantity, toSaleLines } from '@/lib/domain/cart';
+import { vatFromGross } from '@/lib/domain/vat';
 import { formatAr } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { useSettings } from '@/lib/settings/SettingsContext';
@@ -40,7 +41,7 @@ export default function NewSalePage() {
   const sync = useSyncState();
   const toast = useToast();
   const t = useT();
-  const { currencySymbol } = useSettings();
+  const { currencySymbol, settings } = useSettings();
   const { data: products, loading: loadingProducts } = useLiveQuery<ProductDto[]>(() => listProducts());
   const { data: customers } = useLiveQuery<CustomerDto[]>(() => listCustomers());
 
@@ -330,9 +331,19 @@ export default function NewSalePage() {
               ))}
             </Select>
 
-            <div className="flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3">
-              <span className="text-sm font-medium text-slate-600">{t('Total')}</span>
-              <span className="text-xl font-bold text-slate-900">{formatAr(total)}</span>
+            <div className="rounded-xl bg-slate-50 px-4 py-3">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-medium text-slate-600">{t('Total')}</span>
+                <span className="text-xl font-bold text-slate-900">{formatAr(total)}</span>
+              </div>
+              {settings.vatEnabled ? (
+                <p className="mt-1 text-right text-xs text-slate-500">
+                  {t('Dont TVA ({rate} %) : {amount}', {
+                    rate: settings.vatRate,
+                    amount: formatAr(vatFromGross(total, settings.vatRate)),
+                  })}
+                </p>
+              ) : null}
             </div>
 
             <div>

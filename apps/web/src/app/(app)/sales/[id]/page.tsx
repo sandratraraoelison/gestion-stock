@@ -6,7 +6,9 @@ import { useParams } from 'next/navigation';
 import { ArrowLeft, Banknote, CloudDownload, FileText, TriangleAlert, User } from 'lucide-react';
 import { paymentMethodLabel } from '@/lib/labels';
 import { useT } from '@/lib/i18n';
+import { useSettings } from '@/lib/settings/SettingsContext';
 import { downloadInvoice } from '@/lib/api/client';
+import { vatFromGross } from '@/lib/domain/vat';
 import { formatAr, formatDateTime } from '@/lib/format';
 import { useLiveQuery } from '@/lib/hooks/useLiveQuery';
 import { useSyncState } from '@/lib/hooks/useSyncState';
@@ -24,6 +26,7 @@ export default function SaleDetailPage() {
   const id = params?.id ?? '';
   const sync = useSyncState();
   const t = useT();
+  const { settings } = useSettings();
   const { data: sale, loading } = useLiveQuery<LocalSale | null>(() => getSale(id), [id]);
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [invoiceBusy, setInvoiceBusy] = useState(false);
@@ -157,6 +160,18 @@ export default function SaleDetailPage() {
               </table>
             </div>
             <div className="space-y-2 border-t border-slate-100 px-5 py-4 text-sm">
+              {settings.vatEnabled ? (
+                <>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">{t('Total hors taxe')}</span>
+                    <span className="text-slate-900">{formatAr(sale.total - vatFromGross(sale.total, settings.vatRate))}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">{t('TVA ({rate} %)', { rate: settings.vatRate })}</span>
+                    <span className="text-slate-900">{formatAr(vatFromGross(sale.total, settings.vatRate))}</span>
+                  </div>
+                </>
+              ) : null}
               <div className="flex justify-between">
                 <span className="text-slate-500">{t('Total')}</span>
                 <span className="font-semibold text-slate-900">{formatAr(sale.total)}</span>

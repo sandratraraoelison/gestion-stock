@@ -388,6 +388,19 @@ const EN: Record<string, string> = {
   'Les préférences sont enregistrées sur cet appareil.': 'Preferences are saved on this device.',
   'Nom du compte : {name}': 'Account name: {name}',
 
+  // TVA
+  TVA: 'VAT',
+  'Affiche la TVA incluse dans les prix de vente (prix TTC).': 'Shows the VAT included in sale prices (tax-inclusive prices).',
+  'Activer la TVA': 'Enable VAT',
+  Activée: 'Enabled',
+  Désactivée: 'Disabled',
+  'Taux de TVA (%)': 'VAT rate (%)',
+  'Exemple : 20 pour 20 %.': 'Example: 20 for 20%.',
+  'Aperçu pour {amount} TTC : TVA {vat}, hors taxe {net}': 'Preview for {amount} incl. tax: VAT {vat}, excl. tax {net}',
+  'Dont TVA ({rate} %) : {amount}': 'Incl. VAT ({rate}%): {amount}',
+  'Total hors taxe': 'Total excl. tax',
+  'TVA ({rate} %)': 'VAT ({rate}%)',
+
   // Pagination
   Pagination: 'Pagination',
   'Affichage de {from} à {to} sur {total}': 'Showing {from}–{to} of {total}',

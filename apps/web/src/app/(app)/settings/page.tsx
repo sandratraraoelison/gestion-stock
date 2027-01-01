@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { Check, Globe, Moon, Palette, RotateCcw, Save, Store, Sun } from 'lucide-react';
+import { Check, Globe, Moon, Palette, Percent, RotateCcw, Save, Store, Sun } from 'lucide-react';
+import { vatFromGross } from '@/lib/domain/vat';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { CURRENCIES, CURRENCY_CODES } from '@/lib/currency';
 import { formatAr } from '@/lib/format';
@@ -28,6 +29,7 @@ export default function SettingsPage() {
   const toast = useToast();
   const t = useT();
   const [threshold, setThreshold] = useState(String(settings.lowStockThreshold));
+  const [vatRateInput, setVatRateInput] = useState(String(settings.vatRate));
 
   const save = (patch: Parameters<typeof updateSettings>[0]) => {
     updateSettings(patch);
@@ -42,9 +44,18 @@ export default function SettingsPage() {
     }
   };
 
+  const onVatRateChange = (value: string) => {
+    setVatRateInput(value);
+    const parsed = Number(value);
+    if (value.trim() !== '' && Number.isFinite(parsed) && parsed >= 0 && parsed <= 100) {
+      updateSettings({ vatRate: parsed });
+    }
+  };
+
   const onReset = () => {
     resetSettings();
     setThreshold('5');
+    setVatRateInput('20');
     toast.success(t('Paramètres réinitialisés.'));
   };
 
@@ -120,6 +131,55 @@ export default function SettingsPage() {
           <p className="mt-3 flex items-start gap-2 text-xs text-slate-500">
             <Globe className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             {t('Les montants enregistrés ne sont pas convertis. Seul le symbole affiché change.')}
+          </p>
+        </Card>
+
+        <Card>
+          <SectionHeader title={t('TVA')} description={t('Affiche la TVA incluse dans les prix de vente (prix TTC).')} />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <p className="mb-2 flex items-center gap-2 text-sm font-medium text-slate-700">
+                <Percent className="h-4 w-4 text-slate-400" /> {t('Activer la TVA')}
+              </p>
+              <div className="flex gap-2">
+                {[true, false].map((value) => {
+                  const active = settings.vatEnabled === value;
+                  return (
+                    <button
+                      key={String(value)}
+                      type="button"
+                      onClick={() => save({ vatEnabled: value })}
+                      className={`flex flex-1 items-center justify-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-medium transition-colors ${
+                        active
+                          ? 'border-brand-500 bg-brand-50 text-brand-800'
+                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                      }`}
+                    >
+                      {value ? t('Activée') : t('Désactivée')}
+                      {active ? <Check className="h-3.5 w-3.5" /> : null}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <Input
+              label={t('Taux de TVA (%)')}
+              type="number"
+              min={0}
+              max={100}
+              step={0.01}
+              value={vatRateInput}
+              onChange={(event) => onVatRateChange(event.target.value)}
+              onBlur={() => toast.success(t('Paramètres enregistrés.'))}
+              hint={t('Exemple : 20 pour 20 %.')}
+            />
+          </div>
+          <p className="mt-3 rounded-xl bg-slate-50 px-4 py-3 text-xs text-slate-500">
+            {t('Aperçu pour {amount} TTC : TVA {vat}, hors taxe {net}', {
+              amount: formatAr(18500),
+              vat: formatAr(vatFromGross(18500, settings.vatRate)),
+              net: formatAr(18500 - vatFromGross(18500, settings.vatRate)),
+            })}
           </p>
         </Card>
 
