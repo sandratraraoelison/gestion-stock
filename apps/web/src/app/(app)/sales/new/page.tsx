@@ -10,12 +10,14 @@ import { Card, PageHeader } from '@/components/ui/Card';
 import { Alert, LoadingBlock } from '@/components/ui/EmptyState';
 import { useToast } from '@/components/ui/Toast';
 import { Input, Select } from '@/components/ui/Input';
+import { PageSizeSelect, Pagination } from '@/components/ui/Pagination';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { addToCart, CartLine, cartItemCount, cartTotal, removeLine, setLineQuantity, toSaleLines } from '@/lib/domain/cart';
 import { formatAr } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { useSettings } from '@/lib/settings/SettingsContext';
 import { useLiveQuery } from '@/lib/hooks/useLiveQuery';
+import { usePagination } from '@/lib/hooks/usePagination';
 import { useSyncState } from '@/lib/hooks/useSyncState';
 import { createSaleLocal, listCustomers, listProducts } from '@/lib/offline/repository';
 import { scheduleSync } from '@/lib/offline/sync';
@@ -25,8 +27,6 @@ const PAYMENT_METHODS: { value: PaymentMethod; label: string }[] = [
   { value: 'MOBILE_MONEY', label: 'Mobile money' },
   { value: 'CARD', label: 'Carte' },
 ];
-
-const CATALOG_PAGE_SIZE = 24;
 
 interface LastSale {
   id: string;
@@ -46,7 +46,6 @@ export default function NewSalePage() {
 
   const [search, setSearch] = useState('');
   const deferredSearch = useDeferredValue(search);
-  const [visibleCount, setVisibleCount] = useState(CATALOG_PAGE_SIZE);
   const [lines, setLines] = useState<CartLine[]>([]);
   const [customerId, setCustomerId] = useState('');
   const [paidInput, setPaidInput] = useState('');
@@ -75,12 +74,8 @@ export default function NewSalePage() {
     return list.filter((product) => product.name.toLowerCase().includes(query) || product.sku.toLowerCase().includes(query));
   }, [products, deferredSearch]);
 
-  // Grand catalogue : on n'affiche qu'une tranche à la fois pour rester fluide.
-  useEffect(() => {
-    setVisibleCount(CATALOG_PAGE_SIZE);
-  }, [deferredSearch]);
-  const visibleProducts = filteredProducts.slice(0, visibleCount);
-  const hiddenCount = filteredProducts.length - visibleProducts.length;
+  // Grand catalogue : pagination côté écran pour rester fluide.
+  const pager = usePagination(filteredProducts, { resetKey: deferredSearch });
 
   const customer = customerId ? (customers ?? []).find((item) => item.id === customerId) : null;
 
@@ -182,15 +177,18 @@ export default function NewSalePage() {
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
         {/* Catalogue */}
         <div>
-          <div className="relative mb-4">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <Input
-              placeholder={t('Rechercher un produit…')}
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              className="pl-9"
-              aria-label={t('Rechercher un produit')}
-            />
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="relative w-full max-w-md flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Input
+                placeholder={t('Rechercher un produit…')}
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                className="pl-9"
+                aria-label={t('Rechercher un produit')}
+              />
+            </div>
+            <PageSizeSelect value={pager.pageSize} onChange={pager.setPageSize} />
           </div>
 
           {filteredProducts.length === 0 ? (
@@ -200,7 +198,7 @@ export default function NewSalePage() {
           ) : (
             <>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-              {visibleProducts.map((product) => {
+              {pager.pageItems.map((product) => {
                 const inCart = lines.find((line) => line.productId === product.id)?.quantity ?? 0;
                 const outOfStock = product.stockQty <= 0;
                 const maxedOut = inCart >= product.stockQty;
@@ -235,13 +233,15 @@ export default function NewSalePage() {
                 );
               })}
             </div>
-            {hiddenCount > 0 ? (
-              <div className="mt-4 flex justify-center">
-                <Button variant="outline" onClick={() => setVisibleCount((count) => count + CATALOG_PAGE_SIZE)}>
-                  {t('Afficher {n} produit(s) de plus', { n: Math.min(CATALOG_PAGE_SIZE, hiddenCount) })}
-                </Button>
-              </div>
-            ) : null}
+            <Pagination
+              page={pager.page}
+              pageSize={pager.pageSize}
+              total={pager.total}
+              from={pager.from}
+              to={pager.to}
+              totalPages={pager.totalPages}
+              onPageChange={pager.setPage}
+            />
             </>
           )}
         </div>
