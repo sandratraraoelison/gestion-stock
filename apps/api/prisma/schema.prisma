@@ -108,6 +108,7 @@ model Sale {
   paidAmount Int
   status     SaleStatus
   note       String?
+  vatRate    Float?
   createdAt  DateTime      @default(now())
   updatedAt  DateTime      @updatedAt
   items      SaleItem[]

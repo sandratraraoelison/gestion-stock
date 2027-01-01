@@ -23,8 +23,8 @@ function formatDate(iso: string): string {
 
 @Injectable()
 export class InvoiceService {
-  /** Génère la facture PDF d'une vente (A4). Si vatRate est fourni, la TVA incluse est détaillée. */
-  build(sale: SaleDto, shopName: string, vatRate?: number): Promise<Buffer> {
+  /** Génère la facture PDF d'une vente (A4). La TVA est détaillée si la vente en porte le taux. */
+  build(sale: SaleDto, shopName: string): Promise<Buffer> {
     return new Promise((resolve, reject) => {
       const doc = new PDFDocument({ size: 'A4', margin: 50 });
       const chunks: Buffer[] = [];
@@ -85,7 +85,8 @@ export class InvoiceService {
         doc.text(value, 445, y, { width: 92, align: 'right' });
         y += 17;
       };
-      if (vatRate && vatRate > 0) {
+      const vatRate = sale.vatRate ?? 0;
+      if (vatRate > 0) {
         const vat = Math.round((sale.total * vatRate) / (100 + vatRate));
         row('Total hors taxe', formatAr(sale.total - vat));
         row(`TVA (${vatRate} %)`, formatAr(vat));

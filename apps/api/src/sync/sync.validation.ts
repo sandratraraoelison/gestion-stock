@@ -79,6 +79,13 @@ export function validateOperation(raw: unknown): ValidationResult {
       if (!isInt(sale.paidAmount) || sale.paidAmount < 0) return fail(id, type, 'Montant payé invalide.');
       if (!PAYMENT_METHODS.includes(sale.paymentMethod as string)) return fail(id, type, 'Mode de paiement invalide.');
       if (!isOptionalText(sale.note)) return fail(id, type, 'Note invalide.');
+      if (
+        sale.vatRate !== undefined &&
+        sale.vatRate !== null &&
+        (typeof sale.vatRate !== 'number' || !Number.isFinite(sale.vatRate) || sale.vatRate < 0 || sale.vatRate > 100)
+      ) {
+        return fail(id, type, 'Taux de TVA invalide.');
+      }
       if (!Array.isArray(sale.items) || sale.items.length === 0 || sale.items.length > 200) {
         return fail(id, type, 'Articles de vente invalides.');
       }

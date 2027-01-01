@@ -125,6 +125,7 @@ export default function NewSalePage() {
           paidAmount,
           paymentMethod: method,
           note: null,
+          vatRate: settings.vatEnabled ? settings.vatRate : null,
         },
         { id: user.id, name: user.name },
       );

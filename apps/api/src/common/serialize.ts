@@ -86,6 +86,7 @@ export function saleToDto(sale: SaleWithRelations): SaleDto {
     paidAmount: sale.paidAmount,
     status: sale.status,
     note: sale.note,
+    vatRate: sale.vatRate ?? null,
     createdAt: iso(sale.createdAt),
     updatedAt: iso(sale.updatedAt),
     items: sale.items.map(saleItemToDto),

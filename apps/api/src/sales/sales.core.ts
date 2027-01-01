@@ -22,6 +22,7 @@ export interface CreateSaleCoreInput {
   paymentMethod?: SharedPaymentMethod;
   paymentId?: string;
   note?: string | null;
+  vatRate?: number | null;
   createdAt?: string | Date;
 }
 
@@ -135,6 +136,9 @@ export class SalesCore {
         paidAmount: plan.sale.paidAmount,
         status: plan.sale.status as SaleStatus,
         note: input.note?.trim() ? input.note.trim() : null,
+        vatRate: typeof input.vatRate === 'number' && Number.isFinite(input.vatRate) && input.vatRate > 0 && input.vatRate <= 100
+          ? Math.round(input.vatRate * 100) / 100
+          : null,
         createdAt,
         updatedAt: now,
         items: {

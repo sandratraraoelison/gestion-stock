@@ -97,6 +97,8 @@ export interface SaleDto {
   paidAmount: number;
   status: SaleStatus;
   note: string | null;
+  /** Taux de TVA en pourcentage figé à la vente (null ou absent = pas de TVA). */
+  vatRate?: number | null;
   createdAt: string;
   updatedAt: string;
   items: SaleItemDto[];

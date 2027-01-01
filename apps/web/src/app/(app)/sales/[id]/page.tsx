@@ -6,7 +6,6 @@ import { useParams } from 'next/navigation';
 import { ArrowLeft, Banknote, CloudDownload, FileText, TriangleAlert, User } from 'lucide-react';
 import { paymentMethodLabel } from '@/lib/labels';
 import { useT } from '@/lib/i18n';
-import { useSettings } from '@/lib/settings/SettingsContext';
 import { downloadInvoice } from '@/lib/api/client';
 import { vatFromGross } from '@/lib/domain/vat';
 import { formatAr, formatDateTime } from '@/lib/format';
@@ -26,7 +25,6 @@ export default function SaleDetailPage() {
   const id = params?.id ?? '';
   const sync = useSyncState();
   const t = useT();
-  const { settings } = useSettings();
   const { data: sale, loading } = useLiveQuery<LocalSale | null>(() => getSale(id), [id]);
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [invoiceBusy, setInvoiceBusy] = useState(false);
@@ -50,12 +48,14 @@ export default function SaleDetailPage() {
   }
 
   const remaining = Math.max(0, sale.total - sale.paidAmount);
+  const vatRate = sale.vatRate ?? 0;
+  const vatAmount = vatFromGross(sale.total, vatRate);
 
   const onInvoice = async () => {
     setInvoiceError(null);
     setInvoiceBusy(true);
     try {
-      await downloadInvoice(sale.id, `facture-${sale.number}.pdf`, settings.vatEnabled ? settings.vatRate : undefined);
+      await downloadInvoice(sale.id, `facture-${sale.number}.pdf`);
       toast.success(t('Facture téléchargée.'));
     } catch (err) {
       setInvoiceError(err instanceof Error ? err.message : t('La facture n’a pas pu être générée.'));
@@ -160,15 +160,15 @@ export default function SaleDetailPage() {
               </table>
             </div>
             <div className="space-y-2 border-t border-slate-100 px-5 py-4 text-sm">
-              {settings.vatEnabled ? (
+              {vatRate > 0 ? (
                 <>
                   <div className="flex justify-between">
                     <span className="text-slate-500">{t('Total hors taxe')}</span>
-                    <span className="text-slate-900">{formatAr(sale.total - vatFromGross(sale.total, settings.vatRate))}</span>
+                    <span className="text-slate-900">{formatAr(sale.total - vatAmount)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-500">{t('TVA ({rate} %)', { rate: settings.vatRate })}</span>
-                    <span className="text-slate-900">{formatAr(vatFromGross(sale.total, settings.vatRate))}</span>
+                    <span className="text-slate-500">{t('TVA ({rate} %)', { rate: vatRate })}</span>
+                    <span className="text-slate-900">{formatAr(vatAmount)}</span>
                   </div>
                 </>
               ) : null}

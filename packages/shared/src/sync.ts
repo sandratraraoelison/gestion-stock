@@ -17,6 +17,7 @@ export interface SaleCreatePayload {
     paidAmount: number;
     paymentMethod: PaymentMethod;
     note: string | null;
+    vatRate?: number | null;
     createdAt: string;
   };
 }

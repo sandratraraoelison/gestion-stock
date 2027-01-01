@@ -133,6 +133,7 @@ export class SyncService {
             paidAmount: payload.paidAmount,
             paymentMethod: payload.paymentMethod,
             note: payload.note,
+            vatRate: payload.vatRate ?? null,
             createdAt: payload.createdAt,
           }),
         );

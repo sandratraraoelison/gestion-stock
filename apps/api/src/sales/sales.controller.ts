@@ -45,11 +45,8 @@ export class SalesController {
     @CurrentUser() user: AuthUser,
     @Param('id') id: string,
     @Res() res: Response,
-    @Query('vatRate') vatRate?: string,
   ): Promise<void> {
-    const rate = vatRate !== undefined ? Number(vatRate) : NaN;
-    const vat = Number.isFinite(rate) && rate > 0 && rate <= 100 ? Math.round(rate * 100) / 100 : undefined;
-    const { buffer, number } = await this.sales.buildInvoice(user.shopId, id, vat);
+    const { buffer, number } = await this.sales.buildInvoice(user.shopId, id);
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `inline; filename="facture-${number}.pdf"`);
     res.setHeader('Content-Length', buffer.length);

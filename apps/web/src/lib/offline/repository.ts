@@ -35,6 +35,8 @@ export interface CreateSaleLocalInput {
   paidAmount: number;
   paymentMethod: PaymentMethod;
   note?: string | null;
+  /** Taux de TVA figé sur la vente (null = pas de TVA). */
+  vatRate?: number | null;
 }
 
 export interface ProductLocalInput {
@@ -184,6 +186,10 @@ export async function createSaleLocal(
     paidAmount: plan.sale.paidAmount,
     status: plan.sale.status,
     note: clean(input.note),
+    vatRate:
+      typeof input.vatRate === 'number' && Number.isFinite(input.vatRate) && input.vatRate > 0 && input.vatRate <= 100
+        ? Math.round(input.vatRate * 100) / 100
+        : null,
     createdAt: now,
     updatedAt: now,
     items,
@@ -200,6 +206,7 @@ export async function createSaleLocal(
       paidAmount: plan.sale.paidAmount,
       paymentMethod: input.paymentMethod,
       note: sale.note,
+      vatRate: sale.vatRate ?? null,
       createdAt: now,
     },
   };
