@@ -11,7 +11,7 @@ import { SaleStatusBadge, SyncStateBadge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, PageHeader, SectionHeader } from '@/components/ui/Card';
 import { EmptyState, LoadingBlock } from '@/components/ui/EmptyState';
-import { Pagination } from '@/components/ui/Pagination';
+import { PageSizeSelect, Pagination } from '@/components/ui/Pagination';
 import { StatCard } from '@/components/ui/StatCard';
 import { formatAr, formatDateTime } from '@/lib/format';
 import { useT } from '@/lib/i18n';
@@ -101,7 +101,11 @@ export default function CustomerDetailPage() {
       <div className="space-y-5">
         {creditSales.length > 0 ? (
           <Card>
-            <SectionHeader title={t('Crédits à encaisser')} description={t('Encaisser un paiement partiel ou total sur une vente.')} />
+            <SectionHeader
+              title={t('Crédits à encaisser')}
+              description={t('Encaisser un paiement partiel ou total sur une vente.')}
+              action={<PageSizeSelect value={creditPager.pageSize} onChange={creditPager.setPageSize} />}
+            />
             <ul className="divide-y divide-slate-100">
               {creditPager.pageItems.map((sale) => {
                 const remaining = sale.total - sale.paidAmount;
@@ -142,7 +146,10 @@ export default function CustomerDetailPage() {
         ) : null}
 
         <Card>
-          <SectionHeader title={t('Historique des ventes')} />
+          <SectionHeader
+            title={t('Historique des ventes')}
+            action={<PageSizeSelect value={historyPager.pageSize} onChange={historyPager.setPageSize} />}
+          />
           {sales.length === 0 ? (
             <p className="py-4 text-center text-sm text-slate-500">{t('Aucune vente pour ce client.')}</p>
           ) : (

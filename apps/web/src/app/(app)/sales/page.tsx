@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { Card, PageHeader } from '@/components/ui/Card';
 import { EmptyState, LoadingBlock } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/Input';
-import { Pagination } from '@/components/ui/Pagination';
+import { PageSizeSelect, Pagination } from '@/components/ui/Pagination';
 import { formatAr, formatDateTime } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { useLiveQuery } from '@/lib/hooks/useLiveQuery';
@@ -75,8 +75,9 @@ export default function SalesPage() {
             aria-label={t('Rechercher une vente')}
           />
         </div>
-        <div className="flex flex-wrap gap-1.5">
-          {FILTERS.map((item) => (
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap gap-1.5">
+            {FILTERS.map((item) => (
             <button
               key={item.value}
               type="button"
@@ -87,7 +88,9 @@ export default function SalesPage() {
             >
               {t(item.label)}
             </button>
-          ))}
+            ))}
+          </div>
+          <PageSizeSelect value={pager.pageSize} onChange={pager.setPageSize} />
         </div>
       </div>
 
@@ -148,7 +151,6 @@ export default function SalesPage() {
           to={pager.to}
           totalPages={pager.totalPages}
           onPageChange={pager.setPage}
-          onPageSizeChange={pager.setPageSize}
         />
       ) : null}
     </div>

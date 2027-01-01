@@ -31,7 +31,37 @@ function buildPages(page: number, totalPages: number): PageItem[] {
   return pages;
 }
 
-export function Pagination({ page, pageSize, total, from, to, totalPages, onPageChange, onPageSizeChange }: PaginationProps) {
+/** Choix du nombre d'éléments affichés, placé en haut de la liste. */
+export function PageSizeSelect({
+  value,
+  onChange,
+  className = '',
+}: {
+  value: number;
+  onChange: (size: number) => void;
+  className?: string;
+}) {
+  const t = useT();
+  return (
+    <label className={`inline-flex items-center gap-1.5 text-xs text-slate-500 ${className}`}>
+      <span>{t('Par page')}</span>
+      <select
+        value={value}
+        onChange={(event) => onChange(Number(event.target.value))}
+        className="h-8 rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+        aria-label={t('Nombre par page')}
+      >
+        {PAGE_SIZE_OPTIONS.map((size) => (
+          <option key={size} value={size}>
+            {size}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+export function Pagination({ page, total, from, to, totalPages, onPageChange }: PaginationProps) {
   const t = useT();
   if (total === 0) return null;
 
@@ -46,23 +76,6 @@ export function Pagination({ page, pageSize, total, from, to, totalPages, onPage
     >
       <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
         <span>{t('Affichage de {from} à {to} sur {total}', { from, to, total })}</span>
-        {onPageSizeChange ? (
-          <label className="inline-flex items-center gap-1.5">
-            <span>{t('Par page')}</span>
-            <select
-              value={pageSize}
-              onChange={(event) => onPageSizeChange(Number(event.target.value))}
-              className="h-8 rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
-              aria-label={t('Nombre par page')}
-            >
-              {PAGE_SIZE_OPTIONS.map((size) => (
-                <option key={size} value={size}>
-                  {size}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
       </div>
 
       {totalPages > 1 ? (

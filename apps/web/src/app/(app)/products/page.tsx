@@ -11,7 +11,7 @@ import { Card, PageHeader } from '@/components/ui/Card';
 import { Alert, EmptyState, LoadingBlock } from '@/components/ui/EmptyState';
 import { useToast } from '@/components/ui/Toast';
 import { Input } from '@/components/ui/Input';
-import { Pagination } from '@/components/ui/Pagination';
+import { PageSizeSelect, Pagination } from '@/components/ui/Pagination';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { formatAr } from '@/lib/format';
 import { useT } from '@/lib/i18n';
@@ -96,8 +96,8 @@ export default function ProductsPage() {
         </div>
       ) : null}
 
-      <div className="mb-5 max-w-md">
-        <div className="relative">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="relative w-full max-w-md">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <Input
             placeholder={t('Rechercher par nom, code ou catégorie…')}
@@ -107,6 +107,7 @@ export default function ProductsPage() {
             aria-label={t('Rechercher un produit')}
           />
         </div>
+        <PageSizeSelect value={pager.pageSize} onChange={pager.setPageSize} />
       </div>
 
       {filtered.length === 0 ? (
@@ -219,7 +220,6 @@ export default function ProductsPage() {
             to={pager.to}
             totalPages={pager.totalPages}
             onPageChange={pager.setPage}
-            onPageSizeChange={pager.setPageSize}
           />
         </>
       )}
