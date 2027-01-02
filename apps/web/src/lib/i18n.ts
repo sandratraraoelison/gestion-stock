@@ -164,6 +164,8 @@ const EN: Record<string, string> = {
   'Nous contacter sur {channel}': 'Contact us on {channel}',
   'Envoyer un e-mail': 'Send an email',
   'Écrire sur WhatsApp': 'Message on WhatsApp',
+  Filtres: 'Filters',
+  'Connexion au serveur…': 'Connecting to the server…',
   'Décrivez le problème ou la question. Une réponse arrive dès que possible.':
     'Describe the problem or question. An answer comes as soon as possible.',
   '© {year} {name}. Tous droits réservés.': '© {year} {name}. All rights reserved.',

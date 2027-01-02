@@ -35,13 +35,17 @@ function buildPages(page: number, totalPages: number): PageItem[] {
 export function PageSizeSelect({
   value,
   onChange,
+  total,
   className = '',
 }: {
   value: number;
   onChange: (size: number) => void;
+  /** Nombre total d'éléments : le sélecteur est masqué quand tout tient sur une page. */
+  total?: number;
   className?: string;
 }) {
   const t = useT();
+  if (total !== undefined && total <= PAGE_SIZE_OPTIONS[0]) return null;
   return (
     <label className={`inline-flex items-center gap-1.5 text-xs text-slate-500 ${className}`}>
       <span>{t('Par page')}</span>
@@ -63,7 +67,7 @@ export function PageSizeSelect({
 
 export function Pagination({ page, total, from, to, totalPages, onPageChange }: PaginationProps) {
   const t = useT();
-  if (total === 0) return null;
+  if (total === 0 || totalPages <= 1) return null;
 
   const pages = buildPages(page, totalPages);
   const baseButton =

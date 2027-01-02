@@ -143,8 +143,8 @@ export default function LoginPage() {
             loading={busy && !email}
             disabled={busy}
           >
-            <Sparkles className="h-4 w-4" /> {t('Tester sans compte')}
-            <ArrowRight className="h-4 w-4" />
+            <Sparkles className="h-4 w-4" /> {busy && !email ? t('Connexion au serveur…') : t('Tester sans compte')}
+            {busy && !email ? null : <ArrowRight className="h-4 w-4" />}
           </Button>
           <p className="mt-2 text-center text-xs text-slate-500">
             {t('Ouvre une boutique de démo déjà remplie (produits, ventes, crédits).')}

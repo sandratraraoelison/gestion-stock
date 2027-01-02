@@ -38,6 +38,12 @@ export function formatDateTime(iso: string): string {
 
 export function formatDayLabel(dayKey: string): string {
   const date = new Date(`${dayKey}T12:00:00`);
+  if (activeLocale.startsWith('en')) {
+    // Certains navigateurs mettent le jour avant le nom du jour (« 27 Sun ») : on force « Sun 27 ».
+    const weekday = date.toLocaleDateString(activeLocale, { weekday: 'short' });
+    const day = date.toLocaleDateString(activeLocale, { day: 'numeric' });
+    return `${weekday} ${day}`;
+  }
   return date.toLocaleDateString(activeLocale, { weekday: 'short', day: 'numeric' });
 }
 

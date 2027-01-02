@@ -104,7 +104,7 @@ export default function CustomerDetailPage() {
             <SectionHeader
               title={t('Crédits à encaisser')}
               description={t('Encaisser un paiement partiel ou total sur une vente.')}
-              action={<PageSizeSelect value={creditPager.pageSize} onChange={creditPager.setPageSize} />}
+              action={<PageSizeSelect value={creditPager.pageSize} onChange={creditPager.setPageSize} total={creditPager.total} />}
             />
             <ul className="divide-y divide-slate-100">
               {creditPager.pageItems.map((sale) => {
@@ -148,7 +148,7 @@ export default function CustomerDetailPage() {
         <Card>
           <SectionHeader
             title={t('Historique des ventes')}
-            action={<PageSizeSelect value={historyPager.pageSize} onChange={historyPager.setPageSize} />}
+            action={<PageSizeSelect value={historyPager.pageSize} onChange={historyPager.setPageSize} total={historyPager.total} />}
           />
           {sales.length === 0 ? (
             <p className="py-4 text-center text-sm text-slate-500">{t('Aucune vente pour ce client.')}</p>

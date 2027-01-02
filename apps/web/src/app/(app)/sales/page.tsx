@@ -2,7 +2,7 @@
 
 import { useDeferredValue, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Plus, ReceiptText, Search } from 'lucide-react';
+import { ChevronDown, Plus, ReceiptText, Search, SlidersHorizontal } from 'lucide-react';
 import { SaleStatus } from '@gestion/shared';
 import { SaleStatusBadge, SyncStateBadge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -66,6 +66,7 @@ export default function SalesPage() {
   const [filter, setFilter] = useState<Filter>('all');
   const [dateFilter, setDateFilter] = useState<DateFilter>('all');
   const [seller, setSeller] = useState('all');
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const deferredSearch = useDeferredValue(search);
 
@@ -92,6 +93,7 @@ export default function SalesPage() {
   }, [sales, deferredSearch, filter, dateFilter, seller]);
 
   const pager = usePagination(filtered, { resetKey: `${deferredSearch}|${filter}|${dateFilter}|${seller}` });
+  const activeExtraFilters = (dateFilter !== 'all' ? 1 : 0) + (seller !== 'all' ? 1 : 0);
 
   if (loading) return <LoadingBlock label={t('Chargement des ventes…')} />;
 
@@ -135,11 +137,24 @@ export default function SalesPage() {
             </button>
             ))}
           </div>
-          <PageSizeSelect value={pager.pageSize} onChange={pager.setPageSize} />
+          <PageSizeSelect value={pager.pageSize} onChange={pager.setPageSize} total={pager.total} />
         </div>
       </div>
 
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <button
+        type="button"
+        onClick={() => setFiltersOpen((open) => !open)}
+        aria-expanded={filtersOpen}
+        className="mb-3 inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 sm:hidden"
+      >
+        <SlidersHorizontal className="h-3.5 w-3.5" /> {t('Filtres')}
+        {activeExtraFilters > 0 ? (
+          <span className="rounded-full bg-brand-600 px-1.5 text-[10px] font-bold text-white">{activeExtraFilters}</span>
+        ) : null}
+        <ChevronDown className={`h-3.5 w-3.5 transition-transform ${filtersOpen ? 'rotate-180' : ''}`} />
+      </button>
+
+      <div className={`${filtersOpen ? 'flex' : 'hidden'} mb-4 flex-col gap-3 sm:flex sm:flex-row sm:items-center sm:justify-between`}>
         <div className="flex flex-wrap gap-1.5">
           {DATE_FILTERS.map((item) => (
             <button

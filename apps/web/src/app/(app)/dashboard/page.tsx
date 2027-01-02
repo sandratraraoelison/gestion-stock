@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowDownRight, ArrowUpRight, Banknote, ClipboardList, PackageX, ReceiptText, TrendingUp, Wallet } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, ClipboardList, PackageX, ReceiptText, Wallet } from 'lucide-react';
 import { DashboardSummary } from '@gestion/shared';
 import { Badge, SaleStatusBadge, SyncStateBadge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -105,20 +105,7 @@ export default function DashboardPage() {
         </div>
       </Card>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          label={t('Ventes du jour')}
-          value={formatAr(data.todaySalesTotal)}
-          hint={t('{n} vente(s) aujourd’hui', { n: data.todaySalesCount })}
-          icon={<TrendingUp className="h-5 w-5" />}
-        />
-        <StatCard
-          label={t('Encaissé aujourd’hui')}
-          value={formatAr(data.todayCollected)}
-          hint={t('Paiements reçus, crédits compris')}
-          icon={<Banknote className="h-5 w-5" />}
-          tone="sky"
-        />
+      <div className="grid gap-4 sm:grid-cols-2">
         <StatCard
           label={t('Crédits clients')}
           value={formatAr(data.totalCredit)}

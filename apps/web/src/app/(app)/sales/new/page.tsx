@@ -206,7 +206,7 @@ export default function NewSalePage() {
                 aria-label={t('Rechercher un produit')}
               />
             </div>
-            <PageSizeSelect value={pager.pageSize} onChange={pager.setPageSize} />
+            <PageSizeSelect value={pager.pageSize} onChange={pager.setPageSize} total={pager.total} />
           </div>
 
           {filteredProducts.length === 0 ? (

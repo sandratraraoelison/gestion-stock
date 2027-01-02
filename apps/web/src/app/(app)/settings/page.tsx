@@ -160,7 +160,6 @@ export default function SettingsPage() {
               label={t('Langue')}
               value={settings.language}
               onChange={(event) => save({ language: event.target.value as Language })}
-              hint={t('Choisissez le thème et la langue de l’interface.')}
             >
               {LANGUAGES.map((option) => (
                 <option key={option.value} value={option.value}>

@@ -77,7 +77,7 @@ export default function CustomersPage() {
             aria-label={t('Rechercher un client')}
           />
         </div>
-        <PageSizeSelect value={pager.pageSize} onChange={pager.setPageSize} />
+        <PageSizeSelect value={pager.pageSize} onChange={pager.setPageSize} total={pager.total} />
       </div>
 
       {filtered.length === 0 ? (
