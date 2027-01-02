@@ -28,7 +28,7 @@ export default function PrivacyPage() {
           <Link href="/" aria-label="Accueil Duka">
             <Logo />
           </Link>
-          <Link href="/" className="text-sm font-medium text-brand-700 hover:text-brand-800">
+          <Link href="/login" className="text-sm font-medium text-brand-700 hover:text-brand-800">
             Retour à la connexion
           </Link>
         </div>
