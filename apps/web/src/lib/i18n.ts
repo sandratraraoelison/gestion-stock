@@ -92,6 +92,8 @@ const EN: Record<string, string> = {
   'Panier moyen': 'Average basket',
   'Crédit du jour': 'Today’s credit',
   'Toutes les dates': 'All dates',
+  'Aujourd’hui': 'Today',
+  Hier: 'Yesterday',
   '7 derniers jours': 'Last 7 days',
   'Ce mois': 'This month',
   'Tous les vendeurs': 'All sellers',
