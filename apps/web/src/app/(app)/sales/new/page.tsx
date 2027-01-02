@@ -1,6 +1,6 @@
 'use client';
 
-import { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { CheckCircle2, Minus, Plus, ScanLine, Search, ShoppingCart, Trash2, WifiOff } from 'lucide-react';
 import { CustomerDto, PaymentMethod, ProductDto } from '@gestion/shared';
@@ -177,6 +177,20 @@ export default function NewSalePage() {
       setSubmitting(false);
     }
   };
+
+  // Raccourci clavier : Entrée valide la vente si le panier n'est pas vide.
+  const onSubmitRef = useRef(onSubmit);
+  onSubmitRef.current = onSubmit;
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => {
+      if (event.key !== 'Enter' || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLSelectElement) return;
+      if (lines.length === 0 || submitting) return;
+      event.preventDefault();
+      void onSubmitRef.current();
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [lines.length, submitting]);
 
   if (loadingProducts) return <LoadingBlock label={t('Ouverture de la caisse…')} />;
 

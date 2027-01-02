@@ -1,5 +1,5 @@
 import { SyncRequest } from '@gestion/shared';
-import { ApiError, syncApi } from '../api/client';
+import { ApiError, loadStoredUser, syncApi } from '../api/client';
 import { getMeta, META_LAST_SYNC, setMeta } from './db';
 import { subscribeLocalChange } from './events';
 import { applySyncResults, listOutbox, toOperation } from './repository';
@@ -48,7 +48,7 @@ class SyncEngine {
 
     window.addEventListener('online', () => {
       this.setState({ online: true });
-      void this.sync();
+      if (loadStoredUser()) void this.sync();
     });
     window.addEventListener('offline', () => {
       this.setState({ online: false });
@@ -57,7 +57,10 @@ class SyncEngine {
       void this.refreshCounts();
     });
     this.timer = setInterval(() => {
-      if (document.visibilityState === 'visible') void this.sync();
+      if (document.visibilityState === 'visible') {
+        const user = loadStoredUser();
+        if (user) void this.sync();
+      }
     }, SYNC_INTERVAL_MS);
     void this.refreshCounts();
   }
@@ -95,12 +98,14 @@ class SyncEngine {
 
   async sync(options: { full?: boolean } = {}): Promise<void> {
     if (typeof window === 'undefined') return;
+    // Pas de sync si hors ligne.
+    if (!window.navigator.onLine) return;
+    // Pas de sync si personne n'est connecté.
+    if (!loadStoredUser()) return;
     if (this.state.syncing) {
       this.queued = true;
       return;
     }
-    // La session est portée par le cookie httpOnly : rien à vérifier côté client.
-    if (!window.navigator.onLine) return;
 
     this.setState({ syncing: true, error: null });
     try {

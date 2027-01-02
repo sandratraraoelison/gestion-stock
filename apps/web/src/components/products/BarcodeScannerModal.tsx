@@ -1,18 +1,13 @@
 'use client';
 
-import { FormEvent, useEffect, useRef, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { ScanLine } from 'lucide-react';
 import { useT } from '@/lib/i18n';
 import { Alert } from '@/components/ui/EmptyState';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
-
-interface DetectorLike {
-  detect: (source: HTMLVideoElement) => Promise<{ rawValue: string }[]>;
-}
-
-type DetectorCtor = new (options?: { formats?: string[] }) => DetectorLike;
+import { useBarcodeCamera } from '@/lib/hooks/useBarcodeCamera';
 
 /**
  * Scan d'un code-barres avec la caméra de l'appareil.
@@ -29,89 +24,35 @@ export function BarcodeScannerModal({
   onDetected: (code: string) => void;
 }) {
   const t = useT();
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const callbackRef = useRef(onDetected);
-  callbackRef.current = onDetected;
-  const [error, setError] = useState<string | null>(null);
-  const [ready, setReady] = useState(false);
+  const { videoRef, error, ready, start, stop, reset } = useBarcodeCamera(onDetected);
   const [manual, setManual] = useState('');
 
   useEffect(() => {
-    if (!open) return;
-    let cancelled = false;
-    let timer: number | undefined;
-    let stream: MediaStream | null = null;
-    setError(null);
-    setReady(false);
-    setManual('');
-
-    const stop = () => {
-      if (timer) window.clearTimeout(timer);
-      stream?.getTracks().forEach((track) => track.stop());
-      stream = null;
-    };
-
-    const start = async () => {
-      const Detector = (window as unknown as { BarcodeDetector?: DetectorCtor }).BarcodeDetector;
-      if (!Detector) {
-        setError(t('Le scan par caméra n’est pas disponible sur ce navigateur. Saisissez le code à la main.'));
-        return;
-      }
-      if (!navigator.mediaDevices?.getUserMedia) {
-        setError(t('La caméra n’est pas accessible sur cet appareil. Saisissez le code à la main.'));
-        return;
-      }
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'environment' } },
-          audio: false,
-        });
-        if (cancelled) {
-          stream.getTracks().forEach((track) => track.stop());
-          return;
-        }
-        const video = videoRef.current;
-        if (!video) return;
-        video.srcObject = stream;
-        await video.play().catch(() => undefined);
-        setReady(true);
-        const detector = new Detector({
-          formats: ['code_128', 'code_39', 'ean_13', 'ean_8', 'upc_a', 'upc_e', 'itf', 'qr_code'],
-        });
-        const tick = async () => {
-          if (cancelled || !videoRef.current) return;
-          try {
-            const codes = await detector.detect(videoRef.current);
-            const raw = codes.find((item) => item.rawValue?.trim())?.rawValue?.trim();
-            if (raw) {
-              callbackRef.current(raw);
-              return;
-            }
-          } catch {
-            // Image pas encore prête : nouvel essai au prochain tour.
-          }
-          if (!cancelled) timer = window.setTimeout(() => void tick(), 250);
-        };
-        void tick();
-      } catch {
-        setError(t('Caméra inaccessible. Autorisez l’accès ou saisissez le code à la main.'));
-      }
-    };
-
+    if (!open) {
+      reset();
+      setManual('');
+      return;
+    }
     void start();
     return () => {
-      cancelled = true;
       stop();
     };
-    // Le texte traduit n'est lu qu'au démarrage : pas de redémarrage au changement de langue.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }, [open, start, stop, reset]);
 
   const onSubmitManual = (event: FormEvent) => {
     event.preventDefault();
     const code = manual.trim();
-    if (code) callbackRef.current(code);
+    if (code) onDetected(code);
   };
+
+  const errorMessage =
+    error === 'no-detector'
+      ? t('Le scan par caméra n’est pas disponible sur ce navigateur. Saisissez le code à la main.')
+      : error === 'no-camera'
+        ? t('La caméra n’est pas accessible sur cet appareil. Saisissez le code à la main.')
+        : error === 'camera-blocked'
+          ? t('Caméra inaccessible. Autorisez l’accès ou saisissez le code à la main.')
+          : null;
 
   return (
     <Modal
@@ -122,8 +63,8 @@ export function BarcodeScannerModal({
       size="sm"
     >
       <div className="space-y-4">
-        {error ? <Alert tone="warning">{error}</Alert> : null}
-        {!error ? (
+        {errorMessage ? <Alert tone="warning">{errorMessage}</Alert> : null}
+        {!errorMessage ? (
           <div className="relative overflow-hidden rounded-xl bg-slate-900">
             <video ref={videoRef} playsInline muted className="aspect-square w-full object-cover" />
             {!ready ? (
@@ -144,7 +85,7 @@ export function BarcodeScannerModal({
               onChange={(event) => setManual(event.target.value)}
               placeholder={t('Ex. RIZ-5K')}
               aria-label={t('Code du produit')}
-              autoFocus={Boolean(error)}
+              autoFocus={Boolean(errorMessage)}
             />
             <Button type="submit" variant="secondary" disabled={!manual.trim()}>
               <ScanLine className="h-4 w-4" /> {t('Valider')}
