@@ -37,6 +37,37 @@ textarea {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Curseur adapté au type d'élément : main sur ce qui se clique,
+   curseur interdit sur ce qui est désactivé. */
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]),
+a[href],
+summary,
+select:not(:disabled),
+label[for],
+input[type="checkbox"]:not(:disabled),
+input[type="radio"]:not(:disabled),
+input[type="file"]:not(:disabled) {
+  cursor: pointer;
+}
+
+button:disabled,
+[aria-disabled="true"],
+select:disabled,
+input:disabled,
+textarea:disabled {
+  cursor: not-allowed;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="button"]):not([type="submit"]):not(:disabled),
+textarea:not(:disabled) {
+  cursor: text;
+}
+
+[role="tab"]:not([aria-disabled="true"]) {
+  cursor: pointer;
+}
+
 /* Masque les flèches des champs numériques pour un rendu plus propre. */
 input[type="number"]::-webkit-outer-spin-button,
 input[type="number"]::-webkit-inner-spin-button {
