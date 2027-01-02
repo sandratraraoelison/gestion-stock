@@ -36,26 +36,31 @@ export function computeDashboardSummary(
   const productTotals = new Map<string, { productName: string; quantity: number; revenue: number }>();
 
   for (const sale of sales) {
+    // Une vente annulée ne compte ni dans le chiffre d'affaires ni dans le crédit.
+    if (sale.status === 'CANCELLED') continue;
+    const net = sale.total - (sale.returnedTotal ?? 0);
     const createdKey = localDayKey(new Date(sale.createdAt), tzOffsetMinutes);
     if (createdKey === todayKey) {
-      todaySalesTotal += sale.total;
+      todaySalesTotal += net;
       todaySalesCount += 1;
-      todayCredit += Math.max(0, sale.total - sale.paidAmount);
+      todayCredit += Math.max(0, net - sale.paidAmount);
     }
     const createdTime = new Date(sale.createdAt).getTime();
     if (createdTime >= previousWindowStart.getTime() && createdTime < windowStart.getTime()) {
-      previousWeekTotal += sale.total;
+      previousWeekTotal += net;
     }
     if (createdTime >= windowStart.getTime()) {
       const bucket = buckets.get(createdKey);
       if (bucket) {
-        bucket.total += sale.total;
+        bucket.total += net;
         bucket.count += 1;
       }
       for (const item of sale.items) {
+        const netQty = item.quantity - (item.returnedQty ?? 0);
+        if (netQty <= 0) continue;
         const current = productTotals.get(item.productId) ?? { productName: item.productName, quantity: 0, revenue: 0 };
-        current.quantity += item.quantity;
-        current.revenue += item.lineTotal;
+        current.quantity += netQty;
+        current.revenue += netQty * item.unitPrice;
         productTotals.set(item.productId, current);
       }
     }

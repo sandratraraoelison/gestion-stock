@@ -28,6 +28,7 @@ const STATUS_LABELS: Record<SaleStatus, { label: string; tone: Tone }> = {
   PAID: { label: 'Payée', tone: 'success' },
   PARTIAL: { label: 'Partielle', tone: 'warning' },
   CREDIT: { label: 'Crédit', tone: 'danger' },
+  CANCELLED: { label: 'Annulée', tone: 'neutral' },
 };
 
 export function SaleStatusBadge({ status }: { status: SaleStatus }) {

@@ -23,6 +23,11 @@ par le commerçant.
 | **Ventes** | Caisse tactile, panier, client facultatif, paiement total, partiel ou crédit, numérotation séquentielle `V-00001`. |
 | **Factures PDF** | Facture A4 générée côté serveur (pdfkit) avec articles, totaux, payé, reste à payer et historique des paiements. |
 | **Crédits clients** | Solde de crédit par client, encaissement de paiements partiels, blocage des trop-perçus. |
+| **Retours et annulation** | Annulation d'une vente (stock remis, crédit effacé), retours partiels avec avoir numéroté `AV-00001` et PDF. |
+| **Achats et fournisseurs** | Fiches fournisseurs, bons de réception `A-00001` (entrée en stock, prix d'achat mis à jour), dettes fournisseurs et paiements partiels. |
+| **Inventaire** | Session de comptage du stock réel, écarts calculés puis appliqués au stock à la clôture. |
+| **Rapports** | Chiffre d'affaires, bénéfice, marge et retours par période, valorisation du stock, export CSV des ventes. |
+| **Comptes** | Changement de mot de passe, mot de passe oublié, vendeurs désactivables avec mot de passe réinitialisable par le patron. |
 | **Hors ligne** | Base locale IndexedDB, file d'attente d'opérations, synchronisation automatique et manuelle, résolution des conflits. |
 | **Tableau de bord** | Ventes du jour, encaissements, crédits, alertes de stock, courbe sur 7 jours, meilleures ventes — calculé localement, donc disponible hors ligne. |
 
@@ -270,13 +275,25 @@ publiques.
 | POST | `/sales/:id/payments` | tous | Paiement partiel ou total |
 | GET | `/sales/:id/invoice` | tous | Facture PDF |
 | GET | `/dashboard/summary?tzOffset=-180` | tous | Agrégats du tableau de bord |
+| POST | `/sales/:id/cancel` | OWNER | Annule une vente et remet le stock |
+| POST | `/sales/:id/returns` | OWNER | Retour partiel ou total, crée un avoir |
+| GET | `/sales/returns/:id/pdf` | tous | Avoir PDF |
+| GET/POST/PATCH | `/suppliers` | tous / OWNER | Fournisseurs et dettes |
+| GET/POST | `/purchases` | tous / OWNER | Bons de réception |
+| POST | `/purchases/:id/payments` | OWNER | Paiement à un fournisseur |
+| GET/POST/PATCH/DELETE | `/inventory-sessions` | OWNER | Inventaire physique |
+| GET | `/reports/period`, `/reports/stock`, `/reports/sales.csv` | OWNER | Rapports et exports |
+| GET/PATCH | `/shop` | tous / OWNER | Mentions légales (adresse, NIF, STAT) |
+| POST | `/auth/change-password`, `/auth/forgot-password`, `/auth/reset-password` | tous / public | Mots de passe |
+| GET/POST/PATCH | `/auth/users` | OWNER | Vendeurs (désactivation, réinitialisation) |
 | GET | `/health` | public | Santé de l'API |
 
 ## Limites connues et pistes
 
 - Le service worker met en cache la coquille ; la première visite doit se faire en ligne.
-- Les paiements multiples et les suppressions de clients ne sont pas gérés (hors périmètre).
-- Le catalogue n'est pas paginé (volontaire pour un petit commerce).
+- Les achats, l'inventaire, les rapports, les retours et la gestion des comptes demandent la connexion (la caisse, les produits et les clients restent hors ligne).
+- Le mot de passe oublié envoie un lien par e-mail si `RESEND_API_KEY` et `MAIL_FROM` sont définis ; sinon le lien est écrit dans les journaux de l'API et le patron peut réinitialiser le mot de passe d'un vendeur.
+- Les suppressions de clients ne sont pas gérées (hors périmètre).
 - La vidéo d'une minute reste à enregistrer : le script détaillé est fourni dans
   [`docs/VIDEO_SCRIPT.md`](docs/VIDEO_SCRIPT.md).
 

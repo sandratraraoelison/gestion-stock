@@ -1,4 +1,16 @@
-import { AuthResponse, SyncRequest, SyncResponse } from '@gestion/shared';
+import {
+  AuthResponse,
+  InventorySessionDto,
+  PeriodReportDto,
+  PurchaseDto,
+  SaleDto,
+  ShopDto,
+  StockValuationDto,
+  SupplierDto,
+  SyncRequest,
+  SyncResponse,
+  UserDto,
+} from '@gestion/shared';
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/api';
 const STORAGE_KEY = 'duka.auth';
@@ -120,24 +132,96 @@ export const authApi = {
     apiFetch<AuthResponse>('/auth/register', { method: 'POST', auth: false, body: input }),
   demo: () => apiFetch<AuthResponse>('/auth/demo', { method: 'POST', auth: false }),
   me: () => apiFetch<AuthResponse['user']>('/auth/me'),
+  forgotPassword: (email: string) =>
+    apiFetch<{ emailConfigured: boolean }>('/auth/forgot-password', { method: 'POST', auth: false, body: { email } }),
+  resetPassword: (token: string, password: string) =>
+    apiFetch<{ ok: true }>('/auth/reset-password', { method: 'POST', auth: false, body: { token, password } }),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    apiFetch<{ ok: true }>('/auth/change-password', { method: 'POST', body: { currentPassword, newPassword } }),
+  users: () => apiFetch<UserDto[]>('/auth/users'),
+  createSeller: (input: { name: string; email: string; password: string }) =>
+    apiFetch<UserDto>('/auth/users', { method: 'POST', body: input }),
+  setUserActive: (id: string, active: boolean) =>
+    apiFetch<UserDto>(`/auth/users/${id}`, { method: 'PATCH', body: { active } }),
+  resetUserPassword: (id: string, password: string) =>
+    apiFetch<UserDto>(`/auth/users/${id}/reset-password`, { method: 'POST', body: { password } }),
+};
+
+export const shopApi = {
+  get: () => apiFetch<ShopDto>('/shop'),
+  update: (input: Partial<Pick<ShopDto, 'name' | 'address' | 'phone' | 'nif' | 'stat'>>) =>
+    apiFetch<ShopDto>('/shop', { method: 'PATCH', body: input }),
+};
+
+export const suppliersApi = {
+  list: () => apiFetch<SupplierDto[]>('/suppliers'),
+  create: (input: { name: string; phone?: string | null; address?: string | null; note?: string | null }) =>
+    apiFetch<SupplierDto>('/suppliers', { method: 'POST', body: input }),
+  update: (
+    id: string,
+    input: { name: string; phone?: string | null; address?: string | null; note?: string | null },
+  ) => apiFetch<SupplierDto>(`/suppliers/${id}`, { method: 'PATCH', body: input }),
+};
+
+export const purchasesApi = {
+  list: () => apiFetch<PurchaseDto[]>('/purchases'),
+  create: (input: {
+    supplierId: string;
+    items: { productId: string; quantity: number; unitCost: number }[];
+    paidAmount?: number;
+    paymentMethod?: 'CASH' | 'MOBILE_MONEY' | 'CARD';
+    note?: string;
+  }) => apiFetch<PurchaseDto>('/purchases', { method: 'POST', body: input }),
+  addPayment: (id: string, input: { amount: number; method: 'CASH' | 'MOBILE_MONEY' | 'CARD'; note?: string }) =>
+    apiFetch<PurchaseDto>(`/purchases/${id}/payments`, { method: 'POST', body: input }),
+};
+
+export const inventoryApi = {
+  list: () => apiFetch<InventorySessionDto[]>('/inventory-sessions'),
+  create: (note?: string) => apiFetch<InventorySessionDto>('/inventory-sessions', { method: 'POST', body: { note } }),
+  updateCounts: (id: string, items: { productId: string; countedQty: number | null }[]) =>
+    apiFetch<InventorySessionDto>(`/inventory-sessions/${id}/items`, { method: 'PATCH', body: { items } }),
+  close: (id: string) => apiFetch<InventorySessionDto>(`/inventory-sessions/${id}/close`, { method: 'POST' }),
+  remove: (id: string) => apiFetch<{ ok: true }>(`/inventory-sessions/${id}`, { method: 'DELETE' }),
+};
+
+export const reportsApi = {
+  period: (from: string, to: string, tzOffset: number) =>
+    apiFetch<PeriodReportDto>(`/reports/period?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&tzOffset=${tzOffset}`),
+  stock: () => apiFetch<StockValuationDto>('/reports/stock'),
+  downloadSalesCsv: (from: string, to: string) =>
+    downloadFile(
+      `/reports/sales.csv?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+      `ventes-${from.slice(0, 10)}.csv`,
+      'L’export CSV n’a pas pu être généré.',
+    ),
+};
+
+export const salesApi = {
+  cancel: (id: string, reason?: string) =>
+    apiFetch<SaleDto>(`/sales/${id}/cancel`, { method: 'POST', body: { reason } }),
+  createReturn: (id: string, input: { items: { saleItemId: string; quantity: number }[]; reason?: string; restock?: boolean }) =>
+    apiFetch<SaleDto>(`/sales/${id}/returns`, { method: 'POST', body: input }),
+  downloadCreditNote: (returnId: string, number: string) =>
+    downloadFile(`/sales/returns/${returnId}/pdf`, `avoir-${number}.pdf`, 'L’avoir PDF n’a pas pu être généré.'),
 };
 
 export const syncApi = {
   push: (request: SyncRequest) => apiFetch<SyncResponse>('/sync', { method: 'POST', body: request }),
 };
 
-/** Télécharge la facture PDF d'une vente (nécessite d'être en ligne et la vente synchronisée). */
-export async function downloadInvoice(saleId: string, filename: string): Promise<void> {
+/** Télécharge un fichier protégé (PDF, CSV) depuis l'API. */
+export async function downloadFile(path: string, filename: string, fallbackError: string): Promise<void> {
   const headers: Record<string, string> = {};
   if (currentToken) headers.Authorization = `Bearer ${currentToken}`;
   let response: Response;
   try {
-    response = await fetch(`${API_URL}/sales/${saleId}/invoice`, { headers, cache: 'no-store' });
+    response = await fetch(`${API_URL}${path}`, { headers, cache: 'no-store' });
   } catch {
-    throw new ApiError(0, 'network_error', 'Impossible de joindre le serveur pour générer la facture.');
+    throw new ApiError(0, 'network_error', 'Impossible de joindre le serveur. Réessayez dans quelques secondes.');
   }
   if (!response.ok) {
-    throw new ApiError(response.status, 'invoice_error', 'La facture n’a pas pu être générée.');
+    throw new ApiError(response.status, 'download_error', fallbackError);
   }
   const blob = await response.blob();
   const url = URL.createObjectURL(blob);
@@ -148,4 +232,9 @@ export async function downloadInvoice(saleId: string, filename: string): Promise
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+/** Télécharge la facture PDF d'une vente (nécessite d'être en ligne et la vente synchronisée). */
+export async function downloadInvoice(saleId: string, filename: string): Promise<void> {
+  return downloadFile(`/sales/${saleId}/invoice`, filename, 'La facture n’a pas pu être générée.');
 }

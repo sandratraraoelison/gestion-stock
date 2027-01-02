@@ -34,11 +34,29 @@ export interface AddPaymentCoreInput {
   createdAt?: string | Date;
 }
 
+export interface ReturnLineCoreInput {
+  saleItemId: string;
+  quantity: number;
+}
+
+export interface CreateReturnCoreInput {
+  saleId: string;
+  items: ReturnLineCoreInput[];
+  reason?: string | null;
+  restock?: boolean;
+}
+
 function parseDate(value: string | Date | undefined, fallback: Date): Date {
   if (!value) return fallback;
   const parsed = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(parsed.getTime())) throw new DomainError(400, 'invalid_date', 'Date invalide.');
   return parsed;
+}
+
+function cleanText(value: string | null | undefined): string | null {
+  if (value === undefined || value === null) return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
 }
 
 /**
@@ -150,6 +168,7 @@ export class SalesCore {
             quantity: item.quantity,
             unitPrice: item.unitPrice,
             lineTotal: item.lineTotal,
+            costPrice: productById.get(item.productId)?.costPrice ?? null,
           })),
         },
       },
@@ -199,6 +218,9 @@ export class SalesCore {
   async addPayment(tx: Tx, shopId: string, input: AddPaymentCoreInput): Promise<Payment> {
     const sale = await tx.sale.findFirst({ where: { id: input.saleId, shopId } });
     if (!sale) throw new DomainError(404, 'sale_not_found', 'Vente introuvable.');
+    if (sale.status === 'CANCELLED') {
+      throw new DomainError(409, 'sale_cancelled', 'Cette vente est annulée : aucun paiement ne peut être encaissé.');
+    }
 
     const plan = planPayment(sale.total, sale.paidAmount, input.amount);
     if (!plan.ok) {
@@ -232,5 +254,200 @@ export class SalesCore {
     }
 
     return payment;
+  }
+
+  /**
+   * Annule une vente : remet les articles en stock, efface la dette du client
+   * et marque la vente « Annulée ». L'argent déjà encaissé est à rendre au
+   * client (hors application).
+   */
+  async cancelSale(
+    tx: Tx,
+    shopId: string,
+    userId: string,
+    input: { saleId: string; reason?: string | null },
+  ): Promise<SaleWithRelations> {
+    const sale = await tx.sale.findFirst({
+      where: { id: input.saleId, shopId },
+      include: { items: true },
+    });
+    if (!sale) throw new DomainError(404, 'sale_not_found', 'Vente introuvable.');
+    if (sale.status === 'CANCELLED') {
+      throw new DomainError(409, 'already_cancelled', 'Cette vente est déjà annulée.');
+    }
+    if (sale.returnedTotal > 0) {
+      throw new DomainError(
+        409,
+        'has_returns',
+        'Cette vente a déjà des retours. Utilisez un nouveau retour pour le reste des articles.',
+      );
+    }
+
+    const now = new Date();
+    for (const item of sale.items) {
+      await tx.product.updateMany({
+        where: { id: item.productId, shopId },
+        data: { stockQty: { increment: item.quantity }, version: { increment: 1 }, updatedAt: now },
+      });
+    }
+    if (sale.items.length > 0) {
+      await tx.stockMovement.createMany({
+        data: sale.items.map((item) => ({
+          id: randomUUID(),
+          shopId,
+          productId: item.productId,
+          type: 'IN' as const,
+          quantity: item.quantity,
+          reason: `Annulation ${sale.number}`,
+          reference: sale.id,
+          userId,
+          createdAt: now,
+        })),
+      });
+    }
+
+    const remaining = Math.max(0, sale.total - sale.paidAmount);
+    if (sale.customerId && remaining > 0) {
+      await tx.customer.update({
+        where: { id: sale.customerId },
+        data: { creditBalance: { decrement: remaining }, updatedAt: now },
+      });
+    }
+
+    await tx.sale.update({
+      where: { id: sale.id },
+      data: {
+        status: 'CANCELLED',
+        cancelledAt: now,
+        cancelReason: cleanText(input.reason),
+        updatedAt: now,
+      },
+    });
+
+    return tx.sale.findUniqueOrThrow({ where: { id: sale.id }, include: saleInclude });
+  }
+
+  /**
+   * Retour (partiel ou total) : crée un avoir numéroté AV-xxxxx, remet les
+   * articles retournés en stock et crédite le montant au compte du client
+   * (la dette du client baisse d'abord, puis le reste devient un avoir).
+   */
+  async createReturn(
+    tx: Tx,
+    shopId: string,
+    userId: string,
+    input: CreateReturnCoreInput,
+  ): Promise<{ sale: SaleWithRelations; returnId: string; number: string }> {
+    const sale = await tx.sale.findFirst({
+      where: { id: input.saleId, shopId },
+      include: { items: true },
+    });
+    if (!sale) throw new DomainError(404, 'sale_not_found', 'Vente introuvable.');
+    if (sale.status === 'CANCELLED') {
+      throw new DomainError(409, 'sale_cancelled', 'Cette vente est annulée : aucun retour possible.');
+    }
+    if (!Array.isArray(input.items) || input.items.length === 0) {
+      throw new DomainError(400, 'empty_return', 'Choisissez au moins un article à retourner.');
+    }
+
+    const merged = new Map<string, number>();
+    for (const line of input.items) {
+      if (!Number.isInteger(line.quantity) || line.quantity <= 0) {
+        throw new DomainError(400, 'invalid_quantity', 'La quantité retournée doit être un entier positif.');
+      }
+      merged.set(line.saleItemId, (merged.get(line.saleItemId) ?? 0) + line.quantity);
+    }
+
+    const planned: { item: (typeof sale.items)[number]; quantity: number }[] = [];
+    for (const [saleItemId, quantity] of merged) {
+      const item = sale.items.find((candidate) => candidate.id === saleItemId);
+      if (!item) throw new DomainError(404, 'sale_item_not_found', 'Article de vente introuvable.');
+      const remaining = item.quantity - (item.returnedQty ?? 0);
+      if (quantity > remaining) {
+        throw new DomainError(
+          409,
+          'return_exceeds_quantity',
+          `Quantité retournée trop élevée pour « ${item.productName} » (reste : ${remaining}).`,
+        );
+      }
+      planned.push({ item, quantity });
+    }
+
+    const now = new Date();
+    const total = planned.reduce((sum, entry) => sum + entry.quantity * entry.item.unitPrice, 0);
+    const restocked = input.restock !== false;
+
+    const counter = await tx.counter.upsert({
+      where: { name: `return:${shopId}` },
+      create: { name: `return:${shopId}`, value: 1 },
+      update: { value: { increment: 1 } },
+    });
+    const number = `AV-${String(counter.value).padStart(5, '0')}`;
+    const returnId = randomUUID();
+
+    await tx.saleReturn.create({
+      data: {
+        id: returnId,
+        shopId,
+        saleId: sale.id,
+        number,
+        total,
+        reason: cleanText(input.reason),
+        restocked,
+        userId,
+        createdAt: now,
+        items: {
+          create: planned.map(({ item, quantity }) => ({
+            id: randomUUID(),
+            productId: item.productId,
+            productName: item.productName,
+            unit: item.unit,
+            quantity,
+            unitPrice: item.unitPrice,
+            lineTotal: quantity * item.unitPrice,
+          })),
+        },
+      },
+    });
+
+    for (const { item, quantity } of planned) {
+      await tx.saleItem.update({ where: { id: item.id }, data: { returnedQty: { increment: quantity } } });
+      if (restocked) {
+        await tx.product.updateMany({
+          where: { id: item.productId, shopId },
+          data: { stockQty: { increment: quantity }, version: { increment: 1 }, updatedAt: now },
+        });
+      }
+    }
+    if (restocked && planned.length > 0) {
+      await tx.stockMovement.createMany({
+        data: planned.map(({ item, quantity }) => ({
+          id: randomUUID(),
+          shopId,
+          productId: item.productId,
+          type: 'IN' as const,
+          quantity,
+          reason: `Retour ${number}`,
+          reference: sale.id,
+          userId,
+          createdAt: now,
+        })),
+      });
+    }
+
+    await tx.sale.update({
+      where: { id: sale.id },
+      data: { returnedTotal: { increment: total }, updatedAt: now },
+    });
+
+    if (sale.customerId && total > 0) {
+      await tx.customer.update({
+        where: { id: sale.customerId },
+        data: { creditBalance: { decrement: total }, updatedAt: now },
+      });
+    }
+
+    const updated = await tx.sale.findUniqueOrThrow({ where: { id: sale.id }, include: saleInclude });
+    return { sale: updated, returnId, number };
   }
 }

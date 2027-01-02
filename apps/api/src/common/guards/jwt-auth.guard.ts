@@ -3,15 +3,17 @@ import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { AuthUser, JwtPayload } from '../auth.types';
 import { IS_PUBLIC_KEY } from '../decorators';
+import { PrismaService } from '../../prisma/prisma.service';
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
   constructor(
     private readonly jwt: JwtService,
     private readonly reflector: Reflector,
+    private readonly prisma: PrismaService,
   ) {}
 
-  canActivate(context: ExecutionContext): boolean {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
       context.getHandler(),
       context.getClass(),
@@ -23,12 +25,22 @@ export class JwtAuthGuard implements CanActivate {
     const token = header?.startsWith('Bearer ') ? header.slice(7).trim() : undefined;
     if (!token) throw new UnauthorizedException('Jeton d’authentification manquant.');
 
+    let payload: JwtPayload;
     try {
-      const payload = this.jwt.verify<JwtPayload>(token);
-      request.user = { userId: payload.sub, shopId: payload.shopId, role: payload.role, name: payload.name };
-      return true;
+      payload = this.jwt.verify<JwtPayload>(token);
     } catch {
       throw new UnauthorizedException('Session expirée ou invalide.');
     }
+
+    // Un compte désactivé perd immédiatement l'accès, même avec un jeton valide.
+    const user = await this.prisma.user.findUnique({
+      where: { id: payload.sub },
+      select: { id: true, shopId: true, role: true, name: true, active: true },
+    });
+    if (!user || !user.active) {
+      throw new UnauthorizedException('Compte désactivé ou session invalide.');
+    }
+    request.user = { userId: user.id, shopId: user.shopId, role: user.role, name: user.name };
+    return true;
   }
 }

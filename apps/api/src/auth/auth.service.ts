@@ -1,25 +1,37 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Prisma, Shop, User } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
+import { createHash, randomBytes } from 'node:crypto';
 import { AuthResponse, Role, UserDto } from '@gestion/shared';
 import { DomainError } from '../common/errors';
 import { DemoSeeder } from '../demo/demo.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateSellerDto, LoginDto, RegisterDto } from './dto';
 
-type UserWithShop = User & { shop: Shop };
+type UserWithShop = Pick<User, 'id' | 'shopId' | 'role' | 'name' | 'email'> & {
+  active?: boolean;
+  shop: Pick<Shop, 'name'>;
+};
+
+const RESET_TTL_MS = 30 * 60 * 1000;
+
+function hashToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
     private readonly demoSeeder: DemoSeeder,
   ) {}
 
-  private toUserDto(user: User, shopName: string): UserDto {
-    return { id: user.id, name: user.name, email: user.email, role: user.role, shopName };
+  private toUserDto(user: Pick<User, 'id' | 'name' | 'email' | 'role'> & { active?: boolean }, shopName: string): UserDto {
+    return { id: user.id, name: user.name, email: user.email, role: user.role, shopName, active: user.active ?? true };
   }
 
   private issueSession(user: UserWithShop): AuthResponse {
@@ -29,6 +41,10 @@ export class AuthService {
 
   private normalizeEmail(email: string): string {
     return email.trim().toLowerCase();
+  }
+
+  private async emailConfigured(): Promise<boolean> {
+    return Boolean(process.env.RESEND_API_KEY && process.env.MAIL_FROM);
   }
 
   async register(dto: RegisterDto): Promise<AuthResponse> {
@@ -64,6 +80,9 @@ export class AuthService {
     if (!user || !valid) {
       throw new DomainError(401, 'invalid_credentials', 'E-mail ou mot de passe incorrect.');
     }
+    if (!user.active) {
+      throw new DomainError(403, 'account_disabled', 'Ce compte est désactivé. Contactez le patron de la boutique.');
+    }
     return this.issueSession(user);
   }
 
@@ -88,12 +107,122 @@ export class AuthService {
       const user = await this.prisma.user.create({
         data: { shopId, name: dto.name.trim(), email, passwordHash, role: 'SELLER' satisfies Role },
       });
-      return this.toUserDto(user, '');
+      const shop = await this.prisma.shop.findUnique({ where: { id: shopId } });
+      return this.toUserDto(user, shop?.name ?? '');
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
         throw new DomainError(409, 'email_taken', 'Cette adresse e-mail est déjà utilisée.');
       }
       throw error;
     }
+  }
+
+  async listUsers(shopId: string): Promise<UserDto[]> {
+    const [shop, users] = await Promise.all([
+      this.prisma.shop.findUnique({ where: { id: shopId } }),
+      this.prisma.user.findMany({ where: { shopId }, orderBy: [{ role: 'asc' }, { name: 'asc' }] }),
+    ]);
+    return users.map((user) => this.toUserDto(user, shop?.name ?? ''));
+  }
+
+  async setUserActive(shopId: string, actorId: string, userId: string, active: boolean): Promise<UserDto> {
+    if (actorId === userId) {
+      throw new DomainError(400, 'cannot_disable_self', 'Vous ne pouvez pas désactiver votre propre compte.');
+    }
+    const user = await this.prisma.user.findFirst({ where: { id: userId, shopId }, include: { shop: true } });
+    if (!user) throw new DomainError(404, 'user_not_found', 'Utilisateur introuvable.');
+    const updated = await this.prisma.user.update({ where: { id: user.id }, data: { active } });
+    return this.toUserDto(updated, user.shop.name);
+  }
+
+  async resetUserPassword(shopId: string, userId: string, password: string): Promise<UserDto> {
+    const user = await this.prisma.user.findFirst({ where: { id: userId, shopId }, include: { shop: true } });
+    if (!user) throw new DomainError(404, 'user_not_found', 'Utilisateur introuvable.');
+    const passwordHash = await bcrypt.hash(password, 10);
+    const updated = await this.prisma.user.update({ where: { id: user.id }, data: { passwordHash } });
+    return this.toUserDto(updated, user.shop.name);
+  }
+
+  async changePassword(userId: string, currentPassword: string, newPassword: string): Promise<void> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new DomainError(401, 'invalid_session', 'Session invalide.');
+    const valid = await bcrypt.compare(currentPassword, user.passwordHash);
+    if (!valid) throw new DomainError(400, 'invalid_password', 'Le mot de passe actuel est incorrect.');
+    const same = await bcrypt.compare(newPassword, user.passwordHash);
+    if (same) throw new DomainError(400, 'same_password', 'Le nouveau mot de passe doit être différent de l’actuel.');
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+    await this.prisma.user.update({ where: { id: userId }, data: { passwordHash } });
+  }
+
+  private async sendResetEmail(to: string, link: string): Promise<boolean> {
+    const apiKey = process.env.RESEND_API_KEY;
+    const from = process.env.MAIL_FROM;
+    if (!apiKey || !from) return false;
+    try {
+      const response = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          from,
+          to: [to],
+          subject: 'Duka — réinitialisation de votre mot de passe',
+          text: `Bonjour,\n\nPour choisir un nouveau mot de passe Duka, ouvrez ce lien (valable 30 minutes) :\n${link}\n\nSi vous n’êtes pas à l’origine de cette demande, ignorez cet e-mail.`,
+        }),
+      });
+      if (!response.ok) {
+        this.logger.warn(`Envoi de l’e-mail de réinitialisation refusé (${response.status}).`);
+        return false;
+      }
+      return true;
+    } catch (error) {
+      this.logger.warn(`Envoi de l’e-mail de réinitialisation impossible : ${error instanceof Error ? error.message : String(error)}`);
+      return false;
+    }
+  }
+
+  /**
+   * Demande de réinitialisation : envoie un lien par e-mail si le service
+   * d'e-mail est configuré (RESEND_API_KEY + MAIL_FROM). Sinon, écrit le lien
+   * dans les journaux du serveur et l'interface invite à contacter le support.
+   */
+  async forgotPassword(emailRaw: string): Promise<{ emailConfigured: boolean }> {
+    const email = this.normalizeEmail(emailRaw);
+    const configured = await this.emailConfigured();
+    const user = await this.prisma.user.findUnique({ where: { email } });
+    if (user && user.active) {
+      const token = randomBytes(32).toString('hex');
+      const now = new Date();
+      await this.prisma.passwordReset.create({
+        data: {
+          userId: user.id,
+          tokenHash: hashToken(token),
+          expiresAt: new Date(now.getTime() + RESET_TTL_MS),
+        },
+      });
+      const base = (process.env.WEB_ORIGIN ?? 'http://localhost:3000').split(',')[0].trim().replace(/\.$/, '').replace(/\*$/, '').replace(/\/+$/, '');
+      const link = `${base || 'http://localhost:3000'}/reset-password?token=${token}`;
+      if (configured) {
+        const sent = await this.sendResetEmail(user.email, link);
+        if (!sent) this.logger.warn(`Lien de réinitialisation non envoyé pour ${user.email} : ${link}`);
+      } else {
+        // Sans service d'e-mail, le lien reste disponible pour l'administrateur dans les journaux.
+        this.logger.log(`Lien de réinitialisation pour ${user.email} : ${link}`);
+      }
+    }
+    return { emailConfigured: configured };
+  }
+
+  async resetPassword(token: string, newPassword: string): Promise<void> {
+    const record = await this.prisma.passwordReset.findFirst({
+      where: { tokenHash: hashToken(token), usedAt: null, expiresAt: { gt: new Date() } },
+    });
+    if (!record) {
+      throw new DomainError(400, 'invalid_token', 'Ce lien de réinitialisation est invalide ou expiré.');
+    }
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+    await this.prisma.$transaction([
+      this.prisma.user.update({ where: { id: record.userId }, data: { passwordHash } }),
+      this.prisma.passwordReset.update({ where: { id: record.id }, data: { usedAt: new Date() } }),
+    ]);
   }
 }

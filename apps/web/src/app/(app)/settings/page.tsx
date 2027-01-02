@@ -10,6 +10,7 @@ import { CURRENCIES, CURRENCY_CODES } from '@/lib/currency';
 import { formatAr } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { Language, Theme, useSettings } from '@/lib/settings/SettingsContext';
+import { AccountSecurityCard, SellersCard, ShopLegalCard } from '@/components/settings/AccountSettingsCards';
 import { Button } from '@/components/ui/Button';
 import { Card, PageHeader, SectionHeader } from '@/components/ui/Card';
 import { Input, Select } from '@/components/ui/Input';
@@ -35,6 +36,15 @@ const FEATURES: { group: string; items: string[] }[] = [
       'Modes de paiement : espèces, mobile money, carte',
       'TVA réglable, figée sur chaque vente et détaillée sur la facture',
       'Facture PDF téléchargeable',
+      'Annulation de vente et retours avec avoir PDF',
+    ],
+  },
+  {
+    group: 'Achats et fournisseurs',
+    items: [
+      'Fournisseurs avec téléphone, adresse et note',
+      'Bons de réception : entrée en stock et prix d’achat mis à jour',
+      'Dettes fournisseurs et paiements partiels',
     ],
   },
   {
@@ -44,6 +54,8 @@ const FEATURES: { group: string; items: string[] }[] = [
       'Seuil de stock bas et alertes de rupture',
       'Ajustements de stock avec motif',
       'Recherche, tri et pagination des listes',
+      'Inventaire physique avec comptage et écarts appliqués',
+      'Valorisation du stock au prix d’achat',
     ],
   },
   {
@@ -63,6 +75,8 @@ const FEATURES: { group: string; items: string[] }[] = [
       'Ventes sur 7 jours et meilleures ventes',
       'Clôture du jour par mode de paiement et par vendeur (impression, CSV)',
       'Filtres par date, statut, vendeur et recherche dans les ventes',
+      'Bénéfice et marge par période',
+      'Rapports par mois ou par période, export CSV des ventes',
     ],
   },
   {
@@ -80,6 +94,9 @@ const FEATURES: { group: string; items: string[] }[] = [
       'Notifications de vente et de stock bas',
       'Rôles patron et vendeur',
       'Nom de la boutique et seuil de stock par défaut',
+      'Changement de mot de passe et mot de passe oublié',
+      'Vendeurs désactivables et mot de passe réinitialisable',
+      'Mentions légales (adresse, NIF, STAT) sur la facture',
     ],
   },
 ];
@@ -314,6 +331,10 @@ export default function SettingsPage() {
             </p>
           ) : null}
         </Card>
+
+        <ShopLegalCard />
+        <SellersCard />
+        <AccountSecurityCard />
 
         <Card>
           <SectionHeader

@@ -12,7 +12,11 @@ import { HealthController } from './health/health.controller';
 import { InventoryModule } from './inventory/inventory.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { ProductsModule } from './products/products.module';
+import { PurchasesModule } from './purchases/purchases.controller';
+import { ReportsModule } from './reports/reports.controller';
 import { SalesModule } from './sales/sales.module';
+import { ShopModule } from './shop/shop.module';
+import { SuppliersModule } from './suppliers/suppliers.controller';
 import { SyncModule } from './sync/sync.module';
 
 @Module({
@@ -33,6 +37,10 @@ import { SyncModule } from './sync/sync.module';
     SalesModule,
     SyncModule,
     DashboardModule,
+    ShopModule,
+    SuppliersModule,
+    PurchasesModule,
+    ReportsModule,
   ],
   controllers: [HealthController],
   providers: [

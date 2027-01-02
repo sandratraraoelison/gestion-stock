@@ -3,17 +3,19 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { ArrowLeft, Banknote, CloudDownload, FileText, TriangleAlert, User } from 'lucide-react';
+import { ArrowLeft, Banknote, CloudDownload, FileText, RotateCcw, TriangleAlert, User, XCircle } from 'lucide-react';
 import { paymentMethodLabel } from '@/lib/labels';
 import { useT } from '@/lib/i18n';
-import { downloadInvoice } from '@/lib/api/client';
+import { downloadInvoice, salesApi } from '@/lib/api/client';
 import { vatFromGross } from '@/lib/domain/vat';
 import { formatAr, formatDateTime } from '@/lib/format';
 import { useLiveQuery } from '@/lib/hooks/useLiveQuery';
 import { useSyncState } from '@/lib/hooks/useSyncState';
 import { LocalSale } from '@/lib/offline/overlay';
 import { getSale } from '@/lib/offline/repository';
+import { useAuth } from '@/lib/auth/AuthContext';
 import { PaymentModal } from '@/components/sales/PaymentModal';
+import { CancelSaleModal, ReturnModal } from '@/components/sales/SaleActionModals';
 import { SaleStatusBadge, SyncStateBadge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, SectionHeader } from '@/components/ui/Card';
@@ -24,10 +26,15 @@ export default function SaleDetailPage() {
   const params = useParams<{ id: string }>();
   const id = params?.id ?? '';
   const sync = useSyncState();
+  const { user } = useAuth();
+  const isOwner = user?.role === 'OWNER';
   const t = useT();
   const { data: sale, loading } = useLiveQuery<LocalSale | null>(() => getSale(id), [id]);
   const [paymentOpen, setPaymentOpen] = useState(false);
+  const [returnOpen, setReturnOpen] = useState(false);
+  const [cancelOpen, setCancelOpen] = useState(false);
   const [invoiceBusy, setInvoiceBusy] = useState(false);
+  const [awardBusy, setAwardBusy] = useState<string | null>(null);
   const [invoiceError, setInvoiceError] = useState<string | null>(null);
   const toast = useToast();
 
@@ -47,9 +54,14 @@ export default function SaleDetailPage() {
     );
   }
 
-  const remaining = Math.max(0, sale.total - sale.paidAmount);
+  const cancelled = sale.status === 'CANCELLED';
+  const returnedTotal = sale.returnedTotal ?? 0;
+  const net = sale.total - returnedTotal;
+  const remaining = Math.max(0, net - sale.paidAmount);
   const vatRate = sale.vatRate ?? 0;
   const vatAmount = vatFromGross(sale.total, vatRate);
+  const returns = sale.returns ?? [];
+  const canModify = isOwner && sale.syncState === 'synced' && !cancelled;
 
   const onInvoice = async () => {
     setInvoiceError(null);
@@ -62,6 +74,18 @@ export default function SaleDetailPage() {
       toast.error(err instanceof Error ? err.message : t('La facture n’a pas pu être générée.'));
     } finally {
       setInvoiceBusy(false);
+    }
+  };
+
+  const onCreditNote = async (returnId: string, number: string) => {
+    setAwardBusy(returnId);
+    try {
+      await salesApi.downloadCreditNote(returnId, number);
+      toast.success(t('Avoir téléchargé.'));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t('L’avoir PDF n’a pas pu être généré.'));
+    } finally {
+      setAwardBusy(null);
     }
   };
 
@@ -84,7 +108,7 @@ export default function SaleDetailPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {remaining > 0 ? (
+          {remaining > 0 && !cancelled ? (
             <Button onClick={() => setPaymentOpen(true)}>
               <Banknote className="h-4 w-4" /> {t('Encaisser un paiement')}
             </Button>
@@ -98,8 +122,38 @@ export default function SaleDetailPage() {
           >
             <CloudDownload className="h-4 w-4" /> {t('Facture PDF')}
           </Button>
+          {canModify ? (
+            <Button variant="outline" onClick={() => setReturnOpen(true)} title={t('Retour d’articles')}>
+              <RotateCcw className="h-4 w-4" /> {t('Retour')}
+            </Button>
+          ) : null}
+          {canModify && returnedTotal === 0 ? (
+            <Button variant="outline" className="text-red-600 hover:bg-red-50" onClick={() => setCancelOpen(true)}>
+              <XCircle className="h-4 w-4" /> {t('Annuler la vente')}
+            </Button>
+          ) : null}
         </div>
       </div>
+
+      {cancelled ? (
+        <div className="mb-5">
+          <Alert tone="warning">
+            <span className="flex items-start gap-2">
+              <XCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>
+                {t('Vente annulée le {date}', { date: formatDateTime(sale.cancelledAt ?? sale.updatedAt) })}
+                {sale.cancelReason ? ` — ${sale.cancelReason}` : ''}. {t('Les articles ont été remis en stock.')}
+              </span>
+            </span>
+          </Alert>
+        </div>
+      ) : null}
+
+      {!cancelled && isOwner && sale.syncState !== 'synced' ? (
+        <div className="mb-5">
+          <Alert tone="info">{t('La synchronisation est nécessaire avant un retour ou une annulation.')}</Alert>
+        </div>
+      ) : null}
 
       {sale.syncState === 'conflict' ? (
         <div className="mb-5">
@@ -148,7 +202,14 @@ export default function SaleDetailPage() {
                 <tbody className="divide-y divide-slate-100">
                   {sale.items.map((item) => (
                     <tr key={item.id}>
-                      <td className="px-5 py-3 font-medium text-slate-900">{item.productName}</td>
+                      <td className="px-5 py-3 font-medium text-slate-900">
+                        {item.productName}
+                        {(item.returnedQty ?? 0) > 0 ? (
+                          <span className="ml-2 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-800">
+                            {t('Retourné : {n}', { n: item.returnedQty ?? 0 })}
+                          </span>
+                        ) : null}
+                      </td>
                       <td className="px-3 py-3 text-right text-slate-600">
                         {item.quantity} {item.unit}
                       </td>
@@ -176,22 +237,33 @@ export default function SaleDetailPage() {
                 <span className="text-slate-500">{t('Total')}</span>
                 <span className="font-semibold text-slate-900">{formatAr(sale.total)}</span>
               </div>
+              {returnedTotal > 0 ? (
+                <>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">{t('Retourné')}</span>
+                    <span className="font-medium text-amber-700">-{formatAr(returnedTotal)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">{t('Net')}</span>
+                    <span className="font-semibold text-slate-900">{formatAr(net)}</span>
+                  </div>
+                </>
+              ) : null}
               <div className="flex justify-between">
                 <span className="text-slate-500">{t('Payé')}</span>
                 <span className="font-medium text-slate-900">{formatAr(sale.paidAmount)}</span>
               </div>
-              <div className="flex justify-between border-t border-slate-100 pt-2">
-                <span className="font-medium text-slate-700">{t('Reste à payer')}</span>
-                <span className={`font-bold ${remaining > 0 ? 'text-red-600' : 'text-emerald-700'}`}>{formatAr(remaining)}</span>
-              </div>
+              {!cancelled ? (
+                <div className="flex justify-between border-t border-slate-100 pt-2">
+                  <span className="font-medium text-slate-700">{t('Reste à payer')}</span>
+                  <span className={`font-bold ${remaining > 0 ? 'text-red-600' : 'text-emerald-700'}`}>{formatAr(remaining)}</span>
+                </div>
+              ) : null}
             </div>
           </Card>
 
           <Card>
-            <SectionHeader
-              title={t('Paiements')}
-              description={sale.payments.length > 0 ? t('{n} paiement(s) enregistré(s)', { n: sale.payments.length }) : undefined}
-            />
+            <SectionHeader title={t('Paiements')} description={sale.payments.length > 0 ? t('{n} paiement(s) enregistré(s)', { n: sale.payments.length }) : undefined} />
             {sale.payments.length === 0 ? (
               <p className="text-sm text-slate-500">{t('Aucun paiement reçu pour cette vente.')}</p>
             ) : (
@@ -207,6 +279,36 @@ export default function SaleDetailPage() {
               </ul>
             )}
           </Card>
+
+          {returns.length > 0 ? (
+            <Card>
+              <SectionHeader title={t('Retours et avoirs')} description={t('{n} avoir(s)', { n: returns.length })} />
+              <ul className="divide-y divide-slate-100">
+                {returns.map((ret) => (
+                  <li key={ret.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-slate-900">
+                        {t('Avoir {number}', { number: ret.number })} · {formatAr(ret.total)}
+                      </p>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        {formatDateTime(ret.createdAt)} · {ret.items.map((item) => `${item.quantity} × ${item.productName}`).join(', ')}
+                        {ret.reason ? ` · ${ret.reason}` : ''}
+                      </p>
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => onCreditNote(ret.id, ret.number)}
+                      loading={awardBusy === ret.id}
+                      disabled={sale.syncState !== 'synced'}
+                    >
+                      <CloudDownload className="h-3.5 w-3.5" /> {t('Avoir PDF')}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          ) : null}
         </div>
 
         <div className="space-y-5">
@@ -227,14 +329,19 @@ export default function SaleDetailPage() {
                 <p className="mt-0.5 text-xs text-slate-500">{sale.customerId ? t('Voir la fiche client') : t('Aucun compte client associé')}</p>
               </div>
             </div>
-            {sale.note ? (
-              <p className="mt-4 rounded-lg bg-slate-50 px-3 py-2.5 text-sm text-slate-600">{t('Note : {note}', { note: sale.note })}</p>
-            ) : null}
+            {sale.note ? <p className="mt-4 rounded-lg bg-slate-50 px-3 py-2.5 text-sm text-slate-600">{t('Note : {note}', { note: sale.note })}</p> : null}
           </Card>
         </div>
       </div>
 
       <PaymentModal open={paymentOpen} onClose={() => setPaymentOpen(false)} sale={sale} />
+      {isOwner ? (
+        <>
+          <ReturnModal open={returnOpen} onClose={() => setReturnOpen(false)} sale={sale} onDone={() => undefined} />
+          <CancelSaleModal open={cancelOpen} onClose={() => setCancelOpen(false)} sale={sale} onDone={() => undefined} />
+        </>
+      ) : null}
     </div>
   );
 }
+

@@ -16,6 +16,7 @@ enum SaleStatus {
   PAID
   PARTIAL
   CREDIT
+  CANCELLED
 }
 
 enum PaymentMethod {
@@ -30,30 +31,60 @@ enum MovementType {
   ADJUSTMENT
 }
 
+enum InventoryStatus {
+  OPEN
+  CLOSED
+}
+
 model Shop {
-  id         String          @id @default(uuid())
-  name       String
-  createdAt  DateTime        @default(now())
-  users      User[]
-  products   Product[]
-  customers  Customer[]
-  sales      Sale[]
-  payments   Payment[]
-  movements  StockMovement[]
+  id                String            @id @default(uuid())
+  name              String
+  address           String?
+  phone             String?
+  nif               String?
+  stat              String?
+  createdAt         DateTime          @default(now())
+  users             User[]
+  products          Product[]
+  customers         Customer[]
+  sales             Sale[]
+  payments          Payment[]
+  movements         StockMovement[]
+  suppliers         Supplier[]
+  purchases         Purchase[]
+  supplierPayments  SupplierPayment[]
+  returns           SaleReturn[]
+  inventorySessions InventorySession[]
 }
 
 model User {
-  id           String   @id @default(uuid())
-  shopId       String
-  shop         Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
-  name         String
-  email        String   @unique
-  passwordHash String
-  role         Role     @default(SELLER)
-  createdAt    DateTime @default(now())
-  sales        Sale[]
+  id                String            @id @default(uuid())
+  shopId            String
+  shop              Shop              @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  name              String
+  email             String            @unique
+  passwordHash      String
+  role              Role              @default(SELLER)
+  active            Boolean           @default(true)
+  createdAt         DateTime          @default(now())
+  sales             Sale[]
+  returns           SaleReturn[]
+  inventorySessions InventorySession[]
+  passwordResets    PasswordReset[]
 
   @@index([shopId])
+}
+
+model PasswordReset {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
 }
 
 model Product {
@@ -96,23 +127,27 @@ model Customer {
 }
 
 model Sale {
-  id         String        @id
-  shopId     String
-  shop       Shop          @relation(fields: [shopId], references: [id], onDelete: Cascade)
-  number     String
-  customerId String?
-  customer   Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
-  userId     String
-  user       User          @relation(fields: [userId], references: [id])
-  total      Int
-  paidAmount Int
-  status     SaleStatus
-  note       String?
-  vatRate    Float?
-  createdAt  DateTime      @default(now())
-  updatedAt  DateTime      @updatedAt
-  items      SaleItem[]
-  payments   Payment[]
+  id            String        @id
+  shopId        String
+  shop          Shop          @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  number        String
+  customerId    String?
+  customer      Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  userId        String
+  user          User          @relation(fields: [userId], references: [id])
+  total         Int
+  paidAmount    Int
+  returnedTotal Int           @default(0)
+  status        SaleStatus
+  note          String?
+  vatRate       Float?
+  cancelReason  String?
+  cancelledAt   DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  items         SaleItem[]
+  payments      Payment[]
+  returns       SaleReturn[]
 
   @@unique([shopId, number])
   @@index([shopId, updatedAt])
@@ -127,6 +162,39 @@ model SaleItem {
   product     Product @relation(fields: [productId], references: [id])
   productName String
   unit        String  @default("pièce")
+  quantity    Int
+  unitPrice   Int
+  lineTotal   Int
+  costPrice   Int?
+  returnedQty Int     @default(0)
+}
+
+model SaleReturn {
+  id        String         @id
+  shopId    String
+  shop      Shop           @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  saleId    String
+  sale      Sale           @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  number    String
+  total     Int
+  reason    String?
+  restocked Boolean        @default(true)
+  userId    String
+  user      User           @relation(fields: [userId], references: [id])
+  createdAt DateTime       @default(now())
+  items     SaleReturnItem[]
+
+  @@unique([shopId, number])
+  @@index([shopId, saleId])
+}
+
+model SaleReturnItem {
+  id          String     @id
+  returnId    String
+  saleReturn  SaleReturn @relation(fields: [returnId], references: [id], onDelete: Cascade)
+  productId   String
+  productName String
+  unit        String     @default("pièce")
   quantity    Int
   unitPrice   Int
   lineTotal   Int
@@ -161,6 +229,97 @@ model StockMovement {
   createdAt DateTime     @default(now())
 
   @@index([shopId, productId, createdAt])
+}
+
+model Supplier {
+  id        String            @id
+  shopId    String
+  shop      Shop              @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  name      String
+  phone     String?
+  address   String?
+  note      String?
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+  purchases Purchase[]
+  payments  SupplierPayment[]
+
+  @@index([shopId])
+}
+
+model Purchase {
+  id         String            @id
+  shopId     String
+  shop       Shop              @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  supplierId String
+  supplier   Supplier          @relation(fields: [supplierId], references: [id])
+  number     String
+  total      Int
+  paidAmount Int               @default(0)
+  note       String?
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+  items      PurchaseItem[]
+  payments   SupplierPayment[]
+
+  @@unique([shopId, number])
+  @@index([shopId, createdAt])
+  @@index([shopId, updatedAt])
+}
+
+model PurchaseItem {
+  id          String   @id
+  purchaseId  String
+  purchase    Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  productId   String
+  productName String
+  unit        String   @default("pièce")
+  quantity    Int
+  unitCost    Int
+  lineTotal   Int
+}
+
+model SupplierPayment {
+  id         String        @id
+  shopId     String
+  shop       Shop          @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  supplierId String
+  supplier   Supplier      @relation(fields: [supplierId], references: [id])
+  purchaseId String
+  purchase   Purchase      @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  amount     Int
+  method     PaymentMethod
+  note       String?
+  createdAt  DateTime      @default(now())
+
+  @@index([shopId, createdAt])
+}
+
+model InventorySession {
+  id        String                 @id
+  shopId    String
+  shop      Shop                   @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  status    InventoryStatus        @default(OPEN)
+  note      String?
+  createdBy String
+  user      User                   @relation(fields: [createdBy], references: [id])
+  createdAt DateTime               @default(now())
+  closedAt  DateTime?
+  items     InventorySessionItem[]
+
+  @@index([shopId, createdAt])
+}
+
+model InventorySessionItem {
+  id          String           @id
+  sessionId   String
+  session     InventorySession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  productId   String
+  productName String
+  sku         String
+  unit        String           @default("pièce")
+  expectedQty Int
+  countedQty  Int?
 }
 
 model Counter {

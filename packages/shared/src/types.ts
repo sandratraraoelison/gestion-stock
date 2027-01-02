@@ -1,6 +1,6 @@
 export type Role = 'OWNER' | 'SELLER';
 
-export type SaleStatus = 'PAID' | 'PARTIAL' | 'CREDIT';
+export type SaleStatus = 'PAID' | 'PARTIAL' | 'CREDIT' | 'CANCELLED';
 
 export type PaymentMethod = 'CASH' | 'MOBILE_MONEY' | 'CARD';
 
@@ -33,11 +33,21 @@ export interface UserDto {
   email: string;
   role: Role;
   shopName: string;
+  active?: boolean;
 }
 
 export interface AuthResponse {
   token: string;
   user: UserDto;
+}
+
+export interface ShopDto {
+  id: string;
+  name: string;
+  address: string | null;
+  phone: string | null;
+  nif: string | null;
+  stat: string | null;
 }
 
 export interface ProductDto {
@@ -75,6 +85,10 @@ export interface SaleItemDto {
   quantity: number;
   unitPrice: number;
   lineTotal: number;
+  /** Prix d'achat du produit au moment de la vente (pour la marge). */
+  costPrice?: number | null;
+  /** Quantité déjà retournée (avoir). */
+  returnedQty?: number;
 }
 
 export interface PaymentDto {
@@ -84,6 +98,27 @@ export interface PaymentDto {
   amount: number;
   method: PaymentMethod;
   createdAt: string;
+}
+
+export interface SaleReturnItemDto {
+  id: string;
+  productId: string;
+  productName: string;
+  unit: string;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+}
+
+export interface SaleReturnDto {
+  id: string;
+  number: string;
+  saleId: string;
+  total: number;
+  reason: string | null;
+  restocked: boolean;
+  createdAt: string;
+  items: SaleReturnItemDto[];
 }
 
 export interface SaleDto {
@@ -99,6 +134,11 @@ export interface SaleDto {
   note: string | null;
   /** Taux de TVA en pourcentage figé à la vente (null ou absent = pas de TVA). */
   vatRate?: number | null;
+  /** Montant déjà retourné (avoirs). */
+  returnedTotal?: number;
+  cancelReason?: string | null;
+  cancelledAt?: string | null;
+  returns?: SaleReturnDto[];
   createdAt: string;
   updatedAt: string;
   items: SaleItemDto[];
@@ -114,6 +154,77 @@ export interface StockMovementDto {
   reason: string | null;
   reference: string | null;
   createdAt: string;
+}
+
+export interface SupplierDto {
+  id: string;
+  name: string;
+  phone: string | null;
+  address: string | null;
+  note: string | null;
+  /** Reste à payer au fournisseur (dette). */
+  debt: number;
+  purchasesCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PurchaseItemDto {
+  id: string;
+  productId: string;
+  productName: string;
+  unit: string;
+  quantity: number;
+  unitCost: number;
+  lineTotal: number;
+}
+
+export interface SupplierPaymentDto {
+  id: string;
+  purchaseId: string;
+  supplierId: string;
+  amount: number;
+  method: PaymentMethod;
+  note: string | null;
+  createdAt: string;
+}
+
+export interface PurchaseDto {
+  id: string;
+  number: string;
+  supplierId: string;
+  supplierName: string;
+  total: number;
+  paidAmount: number;
+  remaining: number;
+  note: string | null;
+  createdAt: string;
+  items: PurchaseItemDto[];
+  payments: SupplierPaymentDto[];
+}
+
+export type InventoryStatus = 'OPEN' | 'CLOSED';
+
+export interface InventorySessionItemDto {
+  id: string;
+  productId: string;
+  productName: string;
+  sku: string;
+  unit: string;
+  expectedQty: number;
+  countedQty: number | null;
+  /** Écart (compté - théorique), null si non compté. */
+  gap: number | null;
+}
+
+export interface InventorySessionDto {
+  id: string;
+  status: InventoryStatus;
+  note: string | null;
+  createdByName: string | null;
+  createdAt: string;
+  closedAt: string | null;
+  items: InventorySessionItemDto[];
 }
 
 export interface DailyPoint {
@@ -139,4 +250,43 @@ export interface DashboardSummary {
   recentSales: SaleDto[];
   topProducts: { productId: string; productName: string; quantity: number; revenue: number }[];
   daily: DailyPoint[];
+}
+
+export interface PeriodReportDto {
+  from: string;
+  to: string;
+  salesCount: number;
+  /** Chiffre d'affaires net des retours. */
+  revenue: number;
+  /** Coût d'achat des articles vendus (hors retours). */
+  cost: number;
+  profit: number;
+  marginRate: number;
+  returnsTotal: number;
+  collected: number;
+  credit: number;
+  daily: { date: string; revenue: number; profit: number; count: number }[];
+  topProducts: { productId: string; productName: string; quantity: number; revenue: number; profit: number }[];
+  byPaymentMethod: Record<PaymentMethod, number>;
+  bySeller: { name: string; count: number; revenue: number }[];
+}
+
+export interface StockValuationItemDto {
+  productId: string;
+  name: string;
+  sku: string;
+  unit: string;
+  stockQty: number;
+  costPrice: number | null;
+  value: number;
+  lowStock: boolean;
+}
+
+export interface StockValuationDto {
+  totalValue: number;
+  totalUnits: number;
+  productsCount: number;
+  missingCostCount: number;
+  lowStockCount: number;
+  items: StockValuationItemDto[];
 }

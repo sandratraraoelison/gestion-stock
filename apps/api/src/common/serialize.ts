@@ -1,10 +1,22 @@
-import type { Customer, Payment, Product, Sale, SaleItem, StockMovement, User } from '@prisma/client';
+import type {
+  Customer,
+  Payment,
+  Product,
+  Sale,
+  SaleItem,
+  SaleReturn,
+  SaleReturnItem,
+  StockMovement,
+  User,
+} from '@prisma/client';
 import {
   CustomerDto,
   PaymentDto,
   ProductDto,
   SaleDto,
   SaleItemDto,
+  SaleReturnDto,
+  SaleReturnItemDto,
   StockMovementDto,
 } from '@gestion/shared';
 
@@ -53,6 +65,8 @@ export function saleItemToDto(item: SaleItem): SaleItemDto {
     quantity: item.quantity,
     unitPrice: item.unitPrice,
     lineTotal: item.lineTotal,
+    costPrice: item.costPrice ?? null,
+    returnedQty: item.returnedQty ?? 0,
   };
 }
 
@@ -67,11 +81,37 @@ export function paymentToDto(payment: Payment): PaymentDto {
   };
 }
 
+export function returnItemToDto(item: SaleReturnItem): SaleReturnItemDto {
+  return {
+    id: item.id,
+    productId: item.productId,
+    productName: item.productName,
+    unit: item.unit,
+    quantity: item.quantity,
+    unitPrice: item.unitPrice,
+    lineTotal: item.lineTotal,
+  };
+}
+
+export function returnToDto(ret: SaleReturn & { items: SaleReturnItem[] }): SaleReturnDto {
+  return {
+    id: ret.id,
+    number: ret.number,
+    saleId: ret.saleId,
+    total: ret.total,
+    reason: ret.reason,
+    restocked: ret.restocked,
+    createdAt: iso(ret.createdAt),
+    items: ret.items.map(returnItemToDto),
+  };
+}
+
 export type SaleWithRelations = Sale & {
   items: SaleItem[];
   payments: Payment[];
   customer: Customer | null;
   user?: Pick<User, 'name'> | null;
+  returns?: (SaleReturn & { items: SaleReturnItem[] })[];
 };
 
 export function saleToDto(sale: SaleWithRelations): SaleDto {
@@ -87,6 +127,10 @@ export function saleToDto(sale: SaleWithRelations): SaleDto {
     status: sale.status,
     note: sale.note,
     vatRate: sale.vatRate ?? null,
+    returnedTotal: sale.returnedTotal ?? 0,
+    cancelReason: sale.cancelReason ?? null,
+    cancelledAt: sale.cancelledAt ? iso(sale.cancelledAt) : null,
+    returns: (sale.returns ?? []).map(returnToDto),
     createdAt: iso(sale.createdAt),
     updatedAt: iso(sale.updatedAt),
     items: sale.items.map(saleItemToDto),
@@ -112,4 +156,5 @@ export const saleInclude = {
   payments: { orderBy: { createdAt: 'asc' as const } },
   customer: true,
   user: { select: { name: true } },
+  returns: { include: { items: true }, orderBy: { createdAt: 'asc' as const } },
 } as const;

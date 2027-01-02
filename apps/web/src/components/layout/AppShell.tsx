@@ -4,14 +4,19 @@ import { ReactNode, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
+  BarChart3,
+  ClipboardCheck,
   LayoutDashboard,
   LogOut,
+  MoreHorizontal,
   Package,
   Plus,
   ReceiptText,
   Settings,
   ShoppingCart,
+  Truck,
   Users,
+  X,
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { useT } from '@/lib/i18n';
@@ -26,15 +31,20 @@ interface NavItem {
   shortLabel: string;
   icon: typeof LayoutDashboard;
   ownerOnly?: boolean;
+  /** Affiché dans la barre de navigation mobile principale. */
+  mobileMain?: boolean;
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { href: '/dashboard', label: 'Tableau de bord', shortLabel: 'Accueil', icon: LayoutDashboard },
-  { href: '/sales/new', label: 'Nouvelle vente', shortLabel: 'Vendre', icon: ShoppingCart },
-  { href: '/products', label: 'Produits', shortLabel: 'Produits', icon: Package },
-  { href: '/sales', label: 'Ventes', shortLabel: 'Ventes', icon: ReceiptText },
+  { href: '/dashboard', label: 'Tableau de bord', shortLabel: 'Accueil', icon: LayoutDashboard, mobileMain: true },
+  { href: '/sales/new', label: 'Nouvelle vente', shortLabel: 'Vendre', icon: ShoppingCart, mobileMain: true },
+  { href: '/sales', label: 'Ventes', shortLabel: 'Ventes', icon: ReceiptText, mobileMain: true },
+  { href: '/products', label: 'Produits', shortLabel: 'Produits', icon: Package, mobileMain: true },
   { href: '/customers', label: 'Clients', shortLabel: 'Clients', icon: Users },
-  { href: '/settings', label: 'Paramètres', shortLabel: 'Réglages', icon: Settings },
+  { href: '/purchases', label: 'Achats et fournisseurs', shortLabel: 'Achats', icon: Truck, ownerOnly: true },
+  { href: '/inventory', label: 'Inventaire', shortLabel: 'Inventaire', icon: ClipboardCheck, ownerOnly: true },
+  { href: '/reports', label: 'Rapports', shortLabel: 'Rapports', icon: BarChart3, ownerOnly: true },
+  { href: '/settings', label: 'Paramètres', shortLabel: 'Réglages', icon: Settings, mobileMain: false },
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -44,6 +54,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [showSyncPanel, setShowSyncPanel] = useState(false);
+  const [showMore, setShowMore] = useState(false);
 
   useEffect(() => {
     if (ready && !user) router.replace('/');
@@ -51,6 +62,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     setShowSyncPanel(false);
+    setShowMore(false);
   }, [pathname]);
 
   // Raccourci clavier : Ctrl/Cmd + K pour ouvrir une nouvelle vente.
@@ -73,6 +85,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     );
   }
 
+  const isOwner = user.role === 'OWNER';
+  const items = NAV_ITEMS.filter((item) => !item.ownerOnly || isOwner);
+  const mainMobile = items.filter((item) => item.mobileMain);
+  const moreItems = items.filter((item) => !item.mobileMain);
+
   const shopName = settings.shopName.trim() || user.shopName;
   const isActive = (href: string) => (href === '/sales' ? pathname === '/sales' || /^\/sales\/[^n]/.test(pathname) : pathname === href || pathname.startsWith(`${href}/`));
   const initials = user.name
@@ -81,6 +98,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     .slice(0, 2)
     .join('')
     .toUpperCase();
+  const moreActive = moreItems.some((item) => isActive(item.href));
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -102,8 +120,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Link>
         </div>
 
-        <nav className="flex-1 space-y-1 px-3 py-4" aria-label={t('Navigation principale')}>
-          {NAV_ITEMS.map((item) => {
+        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4" aria-label={t('Navigation principale')}>
+          {items.map((item) => {
             const Icon = item.icon;
             const active = isActive(item.href);
             return (
@@ -183,12 +201,52 @@ export function AppShell({ children }: { children: ReactNode }) {
         <main className="mx-auto w-full max-w-6xl px-4 pb-24 pt-6 sm:px-6 lg:px-8 lg:pb-12 lg:pt-8">{children}</main>
       </div>
 
+      {/* Menu « Plus » (mobile) */}
+      {showMore ? (
+        <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label={t('Plus d’options')}>
+          <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => setShowMore(false)} />
+          <div className="absolute inset-x-0 bottom-0 rounded-t-2xl bg-white pb-[env(safe-area-inset-bottom)] shadow-xl">
+            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+              <p className="text-base font-semibold text-slate-900">{t('Plus d’options')}</p>
+              <button
+                type="button"
+                onClick={() => setShowMore(false)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                aria-label={t('Fermer')}
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <nav className="grid grid-cols-2 gap-2 p-4" aria-label={t('Plus d’options')}>
+              {moreItems.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setShowMore(false)}
+                    className={`flex items-center gap-3 rounded-xl border px-3 py-3 text-sm font-medium ${
+                      isActive(item.href)
+                        ? 'border-brand-200 bg-brand-50 text-brand-800'
+                        : 'border-slate-200 text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <Icon className="h-[18px] w-[18px] text-slate-400" />
+                    {t(item.label)}
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
+        </div>
+      ) : null}
+
       {/* Navigation mobile */}
       <nav
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
         aria-label={t('Navigation mobile')}
       >
-        {NAV_ITEMS.map((item) => {
+        {mainMobile.map((item) => {
           const Icon = item.icon;
           const active = isActive(item.href);
           return (
@@ -206,6 +264,19 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Link>
           );
         })}
+        <button
+          type="button"
+          onClick={() => setShowMore(true)}
+          className={`flex flex-col items-center gap-0.5 py-2.5 text-[10px] font-medium ${
+            moreActive ? 'text-brand-700' : 'text-slate-500'
+          }`}
+          aria-label={t('Plus')}
+        >
+          <span className={`flex h-7 w-11 items-center justify-center rounded-full ${moreActive ? 'bg-brand-50' : ''}`}>
+            <MoreHorizontal className="h-[18px] w-[18px]" />
+          </span>
+          {t('Plus')}
+        </button>
       </nav>
     </div>
   );

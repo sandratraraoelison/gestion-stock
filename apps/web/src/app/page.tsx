@@ -4,6 +4,8 @@ import { FormEvent, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, CloudOff, FileText, ShieldCheck, Sparkles, WifiOff } from 'lucide-react';
 import { useAuth } from '@/lib/auth/AuthContext';
+import { authApi } from '@/lib/api/client';
+import { CONTACT_EMAIL } from '@/lib/contact';
 import { useT } from '@/lib/i18n';
 import { Logo } from '@/components/Logo';
 import { Button } from '@/components/ui/Button';
@@ -28,7 +30,7 @@ const FEATURES = [
   },
 ];
 
-type Mode = 'login' | 'register';
+type Mode = 'login' | 'register' | 'forgot';
 
 export default function LoginPage() {
   const { user, ready, busy, login, register, loginDemo } = useAuth();
@@ -40,6 +42,8 @@ export default function LoginPage() {
   const [name, setName] = useState('');
   const [shopName, setShopName] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [forgotInfo, setForgotInfo] = useState<{ emailConfigured: boolean } | null>(null);
+  const [forgotBusy, setForgotBusy] = useState(false);
 
   useEffect(() => {
     if (ready && user) router.replace('/dashboard');
@@ -59,6 +63,20 @@ export default function LoginPage() {
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : t('Connexion impossible.'));
+    }
+  };
+
+  const onForgot = async (event: FormEvent) => {
+    event.preventDefault();
+    setError(null);
+    setForgotInfo(null);
+    setForgotBusy(true);
+    try {
+      setForgotInfo(await authApi.forgotPassword(email));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t('Connexion impossible.'));
+    } finally {
+      setForgotBusy(false);
     }
   };
 
@@ -126,12 +144,14 @@ export default function LoginPage() {
           </div>
 
           <h2 className="text-2xl font-bold tracking-tight text-slate-900">
-            {mode === 'login' ? t('Content de vous revoir') : t('Créez votre boutique')}
+            {mode === 'login' ? t('Content de vous revoir') : mode === 'register' ? t('Créez votre boutique') : t('Mot de passe oublié ?')}
           </h2>
           <p className="mt-1.5 text-sm text-slate-500">
             {mode === 'login'
               ? t('Connectez-vous pour retrouver votre stock et vos ventes.')
-              : t('Votre boutique est prête en quelques secondes, sans configuration.')}
+              : mode === 'register'
+                ? t('Votre boutique est prête en quelques secondes, sans configuration.')
+                : t('Renseignez votre adresse e-mail : nous envoyons un lien pour choisir un nouveau mot de passe.')}
           </p>
 
           <Button
@@ -156,7 +176,7 @@ export default function LoginPage() {
             <span className="h-px flex-1 bg-slate-200" />
           </div>
 
-          <form onSubmit={onSubmit} className="space-y-4">
+          <form onSubmit={mode === 'forgot' ? onForgot : onSubmit} className="space-y-4">
             {mode === 'register' ? (
               <>
                 <Input label={t('Votre nom')} value={name} onChange={(e) => setName(e.target.value)} placeholder={t('Ex. Hanitra Rasoa')} autoComplete="name" required />
@@ -179,32 +199,73 @@ export default function LoginPage() {
               autoComplete="email"
               required
             />
-            <Input
-              label={t('Mot de passe')}
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-              minLength={mode === 'register' ? 6 : undefined}
-              required
-            />
+            {mode !== 'forgot' ? (
+              <>
+                <Input
+                  label={t('Mot de passe')}
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                  minLength={mode === 'register' ? 6 : undefined}
+                  required
+                />
+                {mode === 'login' ? (
+                  <div className="text-right">
+                    <button
+                      type="button"
+                      className="text-xs font-medium text-brand-700 hover:text-brand-800"
+                      onClick={() => {
+                        setMode('forgot');
+                        setError(null);
+                        setForgotInfo(null);
+                      }}
+                    >
+                      {t('Mot de passe oublié ?')}
+                    </button>
+                  </div>
+                ) : null}
+              </>
+            ) : null}
+
+            {forgotInfo ? (
+              <Alert tone="info">
+                {t('Si un compte existe pour cette adresse, un lien de réinitialisation a été envoyé.')}
+                {!forgotInfo.emailConfigured ? (
+                  <span className="mt-1 block">
+                    {t('L’envoi d’e-mails n’est pas encore configuré sur ce serveur. Contactez le support : {email}.', { email: CONTACT_EMAIL })}
+                  </span>
+                ) : null}
+              </Alert>
+            ) : null}
 
             {error ? <Alert tone="error">{error}</Alert> : null}
 
-            <Button type="submit" variant="secondary" size="lg" fullWidth loading={busy && !!email} disabled={busy}>
-              {mode === 'login' ? t('Se connecter') : t('Créer ma boutique')}
-            </Button>
+            {mode === 'forgot' ? (
+              <Button type="submit" variant="secondary" size="lg" fullWidth loading={forgotBusy} disabled={forgotBusy}>
+                {t('Envoyer le lien')}
+              </Button>
+            ) : (
+              <Button type="submit" variant="secondary" size="lg" fullWidth loading={busy && !!email} disabled={busy}>
+                {mode === 'login' ? t('Se connecter') : t('Créer ma boutique')}
+              </Button>
+            )}
           </form>
 
           <p className="mt-6 text-center text-sm text-slate-600">
-            {mode === 'login' ? t('Pas encore de boutique ?') : t('Vous avez déjà un compte ?')}{' '}
+            {mode === 'forgot'
+              ? t('Vous avez déjà un compte ?')
+              : mode === 'login'
+                ? t('Pas encore de boutique ?')
+                : t('Vous avez déjà un compte ?')}{' '}
             <button
               type="button"
               className="font-semibold text-brand-700 hover:text-brand-800"
               onClick={() => {
                 setMode(mode === 'login' ? 'register' : 'login');
                 setError(null);
+                setForgotInfo(null);
               }}
             >
               {mode === 'login' ? t('Créer un compte') : t('Se connecter')}

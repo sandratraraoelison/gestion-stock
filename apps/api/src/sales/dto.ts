@@ -2,6 +2,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMinSize,
   IsArray,
+  IsBoolean,
   IsIn,
   IsInt,
   IsNotEmpty,
@@ -81,4 +82,38 @@ export class AddPaymentDto {
 
   @IsIn(PAYMENT_METHODS)
   method: PaymentMethod;
+}
+
+export class CancelSaleDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  reason?: string;
+}
+
+export class ReturnLineDto {
+  @IsString()
+  @IsNotEmpty()
+  saleItemId: string;
+
+  @IsInt()
+  @Min(1)
+  quantity: number;
+}
+
+export class CreateReturnDto {
+  @IsArray()
+  @ArrayMinSize(1, { message: 'Choisissez au moins un article à retourner.' })
+  @ValidateNested({ each: true })
+  @Type(() => ReturnLineDto)
+  items: ReturnLineDto[];
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  reason?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  restock?: boolean;
 }

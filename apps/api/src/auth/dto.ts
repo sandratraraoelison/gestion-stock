@@ -1,4 +1,4 @@
-import { IsEmail, IsNotEmpty, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsBoolean, IsEmail, IsNotEmpty, IsString, MaxLength, MinLength } from 'class-validator';
 
 export class LoginDto {
   @IsEmail({}, { message: 'Adresse e-mail invalide.' })
@@ -42,4 +42,43 @@ export class CreateSellerDto {
   @MinLength(6, { message: 'Le mot de passe doit contenir au moins 6 caractères.' })
   @MaxLength(100)
   password: string;
+}
+
+export class ChangePasswordDto {
+  @IsString()
+  @IsNotEmpty({ message: 'Le mot de passe actuel est obligatoire.' })
+  currentPassword: string;
+
+  @IsString()
+  @MinLength(6, { message: 'Le nouveau mot de passe doit contenir au moins 6 caractères.' })
+  @MaxLength(100)
+  newPassword: string;
+}
+
+export class ForgotPasswordDto {
+  @IsEmail({}, { message: 'Adresse e-mail invalide.' })
+  email: string;
+}
+
+export class ResetPasswordDto {
+  @IsString()
+  @IsNotEmpty({ message: 'Jeton manquant.' })
+  token: string;
+
+  @IsString()
+  @MinLength(6, { message: 'Le mot de passe doit contenir au moins 6 caractères.' })
+  @MaxLength(100)
+  password: string;
+}
+
+export class ResetUserPasswordDto {
+  @IsString()
+  @MinLength(6, { message: 'Le mot de passe doit contenir au moins 6 caractères.' })
+  @MaxLength(100)
+  password: string;
+}
+
+export class UpdateUserActiveDto {
+  @IsBoolean()
+  active: boolean;
 }

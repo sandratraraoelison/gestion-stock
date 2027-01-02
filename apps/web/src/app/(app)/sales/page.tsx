@@ -56,6 +56,7 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: 'PAID', label: 'Payées' },
   { value: 'PARTIAL', label: 'Partielles' },
   { value: 'CREDIT', label: 'Crédit' },
+  { value: 'CANCELLED', label: 'Annulée' },
   { value: 'unsynced', label: 'À synchroniser' },
 ];
 
