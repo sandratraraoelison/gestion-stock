@@ -16,6 +16,7 @@ import { Body, Controller, Get, Injectable, Module, Param, Post, Query } from '@
 import { PaymentMethod, PurchaseDto } from '@gestion/shared';
 import { AuthUser } from '../common/auth.types';
 import { CurrentUser, Roles } from '../common/decorators';
+import { AuditModule, AuditService } from '../audit/audit.service';
 import { DomainError } from '../common/errors';
 import { InventoryCore } from '../inventory/inventory.core';
 import { InventoryModule } from '../inventory/inventory.module';
@@ -131,6 +132,7 @@ export class PurchasesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly inventory: InventoryCore,
+    private readonly audit: AuditService,
   ) {}
 
   async list(shopId: string, supplierId?: string): Promise<PurchaseDto[]> {
@@ -249,12 +251,20 @@ export class PurchasesService {
         });
       }
 
+      await this.audit.log(tx, shopId, userId, {
+        action: 'purchase.create',
+        entityType: 'purchase',
+        entityId: purchaseId,
+        summary: `Achat ${number} chez ${supplier.name} : ${total} Ar, payé ${paidAmount} Ar (${lines.length} article(s))`,
+        details: { number, supplier: supplier.name, total, paidAmount },
+      });
+
       return tx.purchase.findUniqueOrThrow({ where: { id: purchaseId }, include: purchaseInclude });
     });
     return purchaseToDto(purchase);
   }
 
-  async addPayment(shopId: string, purchaseId: string, dto: AddSupplierPaymentDto): Promise<PurchaseDto> {
+  async addPayment(shopId: string, purchaseId: string, dto: AddSupplierPaymentDto, userId?: string): Promise<PurchaseDto> {
     await this.prisma.$transaction(async (tx) => {
       const purchase = await tx.purchase.findFirst({ where: { id: purchaseId, shopId } });
       if (!purchase) throw new DomainError(404, 'purchase_not_found', 'Achat introuvable.');
@@ -278,6 +288,13 @@ export class PurchasesService {
       await tx.purchase.update({
         where: { id: purchase.id },
         data: { paidAmount: { increment: dto.amount }, updatedAt: now },
+      });
+      await this.audit.log(tx, shopId, userId, {
+        action: 'purchase.payment',
+        entityType: 'purchase',
+        entityId: purchase.id,
+        summary: `Paiement fournisseur de ${dto.amount} Ar sur l’achat ${purchase.number}`,
+        details: { number: purchase.number, amount: dto.amount, method: dto.method },
       });
     });
     return this.get(shopId, purchaseId);
@@ -311,12 +328,12 @@ export class PurchasesController {
     @Param('id') id: string,
     @Body() dto: AddSupplierPaymentDto,
   ): Promise<PurchaseDto> {
-    return this.purchases.addPayment(user.shopId, id, dto);
+    return this.purchases.addPayment(user.shopId, id, dto, user.userId);
   }
 }
 
 @Module({
-  imports: [InventoryModule],
+  imports: [InventoryModule, AuditModule],
   controllers: [PurchasesController],
   providers: [PurchasesService],
 })

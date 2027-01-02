@@ -12,6 +12,7 @@ import {
   Package,
   Plus,
   ReceiptText,
+  ScrollText,
   Settings,
   ShoppingCart,
   Truck,
@@ -24,6 +25,7 @@ import { useSettings } from '@/lib/settings/SettingsContext';
 import { LoadingBlock } from '../ui/EmptyState';
 import { Logo } from '../Logo';
 import { SyncBadge } from './SyncBadge';
+import { InstallAppButton } from './InstallApp';
 
 interface NavItem {
   href: string;
@@ -44,6 +46,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: '/purchases', label: 'Achats et fournisseurs', shortLabel: 'Achats', icon: Truck, ownerOnly: true },
   { href: '/inventory', label: 'Inventaire', shortLabel: 'Inventaire', icon: ClipboardCheck, ownerOnly: true },
   { href: '/reports', label: 'Rapports', shortLabel: 'Rapports', icon: BarChart3, ownerOnly: true },
+  { href: '/audit', label: 'Journal d’audit', shortLabel: 'Audit', icon: ScrollText, ownerOnly: true },
   { href: '/settings', label: 'Paramètres', shortLabel: 'Réglages', icon: Settings, mobileMain: false },
 ];
 
@@ -140,6 +143,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
 
         <div className="border-t border-slate-100 p-4">
+          <div className="mb-3">
+            <InstallAppButton className="w-full" />
+          </div>
           <div className="flex items-center gap-3">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-800">
               {initials}
@@ -216,6 +222,9 @@ export function AppShell({ children }: { children: ReactNode }) {
               >
                 <X className="h-5 w-5" />
               </button>
+            </div>
+            <div className="px-4 pt-4">
+              <InstallAppButton className="w-full" size="md" />
             </div>
             <nav className="grid grid-cols-2 gap-2 p-4" aria-label={t('Plus d’options')}>
               {moreItems.map((item) => {

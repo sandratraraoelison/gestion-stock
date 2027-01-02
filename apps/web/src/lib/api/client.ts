@@ -1,10 +1,13 @@
 import {
+  AuditLogDto,
   AuthResponse,
   InventorySessionDto,
   PeriodReportDto,
+  ProductImportResultDto,
   PurchaseDto,
   SaleDto,
   ShopDto,
+  ShopPointDto,
   StockValuationDto,
   SupplierDto,
   SyncRequest,
@@ -145,6 +148,42 @@ export const authApi = {
     apiFetch<UserDto>(`/auth/users/${id}`, { method: 'PATCH', body: { active } }),
   resetUserPassword: (id: string, password: string) =>
     apiFetch<UserDto>(`/auth/users/${id}/reset-password`, { method: 'POST', body: { password } }),
+  points: () => apiFetch<ShopPointDto[]>('/auth/points'),
+  createPoint: (input: { name: string; address?: string | null }) =>
+    apiFetch<ShopPointDto>('/auth/points', { method: 'POST', body: input }),
+  switchShop: (shopId: string) =>
+    apiFetch<AuthResponse>('/auth/switch-shop', { method: 'POST', body: { shopId } }),
+};
+
+export const productsApi = {
+  importRows: (rows: {
+    name: string;
+    sku: string;
+    category?: string | null;
+    unit?: string | null;
+    price: number;
+    costPrice?: number | null;
+    stockQty?: number;
+    lowStockThreshold?: number;
+  }[]) => apiFetch<ProductImportResultDto>('/products/import', { method: 'POST', body: { rows } }),
+};
+
+export const auditApi = {
+  list: (filters: { action?: string; search?: string; from?: string; to?: string } = {}) => {
+    const params = new URLSearchParams();
+    if (filters.action) params.set('action', filters.action);
+    if (filters.search) params.set('search', filters.search);
+    if (filters.from) params.set('from', filters.from);
+    if (filters.to) params.set('to', filters.to);
+    const query = params.toString();
+    return apiFetch<AuditLogDto[]>(`/audit${query ? `?${query}` : ''}`);
+  },
+};
+
+export const backupApi = {
+  download: () => downloadFile('/backup', `sauvegarde-duka-${new Date().toISOString().slice(0, 10)}.json`, 'La sauvegarde n’a pas pu être générée.'),
+  restore: (backup: unknown) =>
+    apiFetch<Record<string, number>>('/backup/restore', { method: 'POST', body: { backup } }),
 };
 
 export const shopApi = {

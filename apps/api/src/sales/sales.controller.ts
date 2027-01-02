@@ -50,7 +50,7 @@ export class SalesController {
     @Param('id') id: string,
     @Body() dto: AddPaymentDto,
   ): Promise<SaleDto> {
-    return this.sales.addPayment(user.shopId, id, dto);
+    return this.sales.addPayment(user.shopId, id, dto, user.userId);
   }
 
   /** Annule la vente et remet les articles en stock (patron uniquement). */

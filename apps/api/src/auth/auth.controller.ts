@@ -1,17 +1,19 @@
 import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { AuthResponse, UserDto } from '@gestion/shared';
+import { AuthResponse, ShopPointDto, UserDto } from '@gestion/shared';
 import { AuthUser } from '../common/auth.types';
 import { CurrentUser, Public, Roles } from '../common/decorators';
 import { AuthService } from './auth.service';
 import {
   ChangePasswordDto,
+  CreatePointDto,
   CreateSellerDto,
   ForgotPasswordDto,
   LoginDto,
   RegisterDto,
   ResetPasswordDto,
   ResetUserPasswordDto,
+  SwitchShopDto,
   UpdateUserActiveDto,
 } from './dto';
 
@@ -59,6 +61,25 @@ export class AuthController {
   @Get('me')
   me(@CurrentUser() user: AuthUser): Promise<UserDto> {
     return this.auth.me(user.userId);
+  }
+
+  /** Liste des points de vente accessibles par le compte connecté. */
+  @Get('points')
+  listPoints(@CurrentUser() user: AuthUser): Promise<ShopPointDto[]> {
+    return this.auth.listPoints(user.userId);
+  }
+
+  /** Crée un point de vente supplémentaire (patron). */
+  @Roles('OWNER')
+  @Post('points')
+  createPoint(@CurrentUser() user: AuthUser, @Body() dto: CreatePointDto): Promise<ShopPointDto> {
+    return this.auth.createPoint(user.userId, dto);
+  }
+
+  /** Bascule la session sur un autre point de vente (nouveau jeton). */
+  @Post('switch-shop')
+  switchShop(@CurrentUser() user: AuthUser, @Body() dto: SwitchShopDto): Promise<AuthResponse> {
+    return this.auth.switchShop(user.userId, dto.shopId);
   }
 
   @Post('change-password')

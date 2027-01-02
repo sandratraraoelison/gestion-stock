@@ -4,6 +4,7 @@ import { IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 import { SupplierDto } from '@gestion/shared';
 import { AuthUser } from '../common/auth.types';
 import { CurrentUser, Roles } from '../common/decorators';
+import { AuditModule, AuditService } from '../audit/audit.service';
 import { DomainError } from '../common/errors';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -63,7 +64,10 @@ function clean(value: string | null | undefined): string | null {
 
 @Injectable()
 export class SuppliersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+  ) {}
 
   async list(shopId: string): Promise<SupplierDto[]> {
     const [suppliers, totals] = await Promise.all([
@@ -92,7 +96,7 @@ export class SuppliersService {
     });
   }
 
-  async create(shopId: string, dto: CreateSupplierDto): Promise<SupplierDto> {
+  async create(shopId: string, dto: CreateSupplierDto, userId?: string): Promise<SupplierDto> {
     const supplier = await this.prisma.supplier.create({
       data: {
         id: dto.id ?? randomUUID(),
@@ -102,6 +106,12 @@ export class SuppliersService {
         address: clean(dto.address),
         note: clean(dto.note),
       },
+    });
+    await this.audit.log(this.prisma, shopId, userId, {
+      action: 'supplier.create',
+      entityType: 'supplier',
+      entityId: supplier.id,
+      summary: `Fournisseur ajouté : ${supplier.name}`,
     });
     return {
       id: supplier.id,
@@ -116,7 +126,7 @@ export class SuppliersService {
     };
   }
 
-  async update(shopId: string, id: string, dto: UpdateSupplierDto): Promise<SupplierDto> {
+  async update(shopId: string, id: string, dto: UpdateSupplierDto, userId?: string): Promise<SupplierDto> {
     const existing = await this.prisma.supplier.findFirst({ where: { id, shopId } });
     if (!existing) throw new DomainError(404, 'supplier_not_found', 'Fournisseur introuvable.');
     const supplier = await this.prisma.supplier.update({
@@ -127,6 +137,12 @@ export class SuppliersService {
         address: clean(dto.address),
         note: clean(dto.note),
       },
+    });
+    await this.audit.log(this.prisma, shopId, userId, {
+      action: 'supplier.update',
+      entityType: 'supplier',
+      entityId: supplier.id,
+      summary: `Fournisseur modifié : ${supplier.name}`,
     });
     const all = await this.list(shopId);
     return all.find((item) => item.id === supplier.id) ?? all[0];
@@ -145,17 +161,18 @@ export class SuppliersController {
   @Roles('OWNER')
   @Post()
   create(@CurrentUser() user: AuthUser, @Body() dto: CreateSupplierDto): Promise<SupplierDto> {
-    return this.suppliers.create(user.shopId, dto);
+    return this.suppliers.create(user.shopId, dto, user.userId);
   }
 
   @Roles('OWNER')
   @Patch(':id')
   update(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: UpdateSupplierDto): Promise<SupplierDto> {
-    return this.suppliers.update(user.shopId, id, dto);
+    return this.suppliers.update(user.shopId, id, dto, user.userId);
   }
 }
 
 @Module({
+  imports: [AuditModule],
   controllers: [SuppliersController],
   providers: [SuppliersService],
 })

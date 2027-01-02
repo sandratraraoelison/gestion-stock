@@ -28,6 +28,8 @@ interface AuthContextValue {
   register: (input: RegisterInput) => Promise<void>;
   loginDemo: () => Promise<void>;
   logout: () => void;
+  /** Change de point de vente : nouveau jeton, base locale vidée, synchro complète. */
+  switchShop: (shopId: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -111,9 +113,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     router.replace('/');
   }, [router]);
 
+  const switchShop = useCallback(
+    async (shopId: string) => {
+      setBusy(true);
+      try {
+        const auth = await authApi.switchShop(shopId);
+        storeAuth(auth);
+        setApiToken(auth.token);
+        setUser(auth.user);
+        await resetLocalDatabase();
+        await syncEngine.sync({ full: true });
+        router.replace('/dashboard');
+      } finally {
+        setBusy(false);
+      }
+    },
+    [router],
+  );
+
   const value = useMemo<AuthContextValue>(
-    () => ({ user, ready, busy, login, register, loginDemo, logout }),
-    [user, ready, busy, login, register, loginDemo, logout],
+    () => ({ user, ready, busy, login, register, loginDemo, logout, switchShop }),
+    [user, ready, busy, login, register, loginDemo, logout, switchShop],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

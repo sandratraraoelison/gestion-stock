@@ -28,6 +28,11 @@ par le commerçant.
 | **Inventaire** | Session de comptage du stock réel, écarts calculés puis appliqués au stock à la clôture. |
 | **Rapports** | Chiffre d'affaires, bénéfice, marge et retours par période, valorisation du stock, export CSV des ventes. |
 | **Comptes** | Changement de mot de passe, mot de passe oublié, vendeurs désactivables avec mot de passe réinitialisable par le patron. |
+| **Points de vente** | Un même compte patron gère plusieurs boutiques : création d'un point de vente et bascule en un clic (données séparées par boutique). |
+| **Import CSV** | Import de produits depuis un fichier CSV (nom, code, catégorie, unité, prix, prix d'achat, stock, seuil), modèle téléchargeable, codes existants ignorés. |
+| **Sauvegarde** | Export complet de la boutique en JSON et restauration (remplace les données de la boutique courante). |
+| **Audit** | Journal d'audit : qui a changé un prix ou un stock, qui a vendu, annulé, reçu un achat, et quand ; filtres par action, recherche et dates. |
+| **Installation** | Bouton « Installer l'application » (fenêtre native du navigateur) et aide pas-à-pas pour ordinateur et téléphone. |
 | **Hors ligne** | Base locale IndexedDB, file d'attente d'opérations, synchronisation automatique et manuelle, résolution des conflits. |
 | **Tableau de bord** | Ventes du jour, encaissements, crédits, alertes de stock, courbe sur 7 jours, meilleures ventes — calculé localement, donc disponible hors ligne. |
 
@@ -286,12 +291,18 @@ publiques.
 | GET/PATCH | `/shop` | tous / OWNER | Mentions légales (adresse, NIF, STAT) |
 | POST | `/auth/change-password`, `/auth/forgot-password`, `/auth/reset-password` | tous / public | Mots de passe |
 | GET/POST/PATCH | `/auth/users` | OWNER | Vendeurs (désactivation, réinitialisation) |
+| GET/POST | `/auth/points` | tous / OWNER | Points de vente du compte (liste / création) |
+| POST | `/auth/switch-shop` | tous | Bascule de session sur un autre point de vente |
+| POST | `/products/import` | OWNER | Import de produits depuis un CSV (1000 lignes max) |
+| GET | `/audit` | OWNER | Journal d'audit (filtres action, recherche, dates) |
+| GET/POST | `/backup`, `/backup/restore` | OWNER | Sauvegarde JSON complète / restauration |
 | GET | `/health` | public | Santé de l'API |
 
 ## Limites connues et pistes
 
 - Le service worker met en cache la coquille ; la première visite doit se faire en ligne.
-- Les achats, l'inventaire, les rapports, les retours et la gestion des comptes demandent la connexion (la caisse, les produits et les clients restent hors ligne).
+- Les achats, l'inventaire, les rapports, les retours, l'import CSV, la sauvegarde/restauration, le journal d'audit, les points de vente et la gestion des comptes demandent la connexion (la caisse, les produits et les clients restent hors ligne).
+- La restauration remplace toutes les données de la boutique courante et régénère les identifiants internes. La sauvegarde ne contient ni les comptes ni les mots de passe.
 - Le mot de passe oublié envoie un lien par e-mail si `RESEND_API_KEY` et `MAIL_FROM` sont définis ; sinon le lien est écrit dans les journaux de l'API et le patron peut réinitialiser le mot de passe d'un vendeur.
 - Les suppressions de clients ne sont pas gérées (hors périmètre).
 - La vidéo d'une minute reste à enregistrer : le script détaillé est fourni dans

@@ -1,10 +1,12 @@
 'use client';
 
 import { useEffect } from 'react';
+import { initInstallPrompt } from '@/lib/pwa';
 
 /** Enregistre le service worker (cache de l'application, fonctionnement hors ligne). */
 export function PwaRegister() {
   useEffect(() => {
+    initInstallPrompt();
     if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
     const register = () => {
       navigator.serviceWorker.register('/sw.js').catch(() => {

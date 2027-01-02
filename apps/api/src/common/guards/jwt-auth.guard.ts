@@ -40,7 +40,17 @@ export class JwtAuthGuard implements CanActivate {
     if (!user || !user.active) {
       throw new UnauthorizedException('Compte désactivé ou session invalide.');
     }
-    request.user = { userId: user.id, shopId: user.shopId, role: user.role, name: user.name };
+
+    // Le jeton porte le point de vente actif : il doit être accessible par l'utilisateur.
+    const shopId = payload.shopId ?? user.shopId;
+    if (shopId !== user.shopId) {
+      const access = await this.prisma.userShop.findUnique({
+        where: { userId_shopId: { userId: user.id, shopId } },
+        select: { id: true },
+      });
+      if (!access) throw new UnauthorizedException('Accès refusé à ce point de vente.');
+    }
+    request.user = { userId: user.id, shopId, role: user.role, name: user.name };
     return true;
   }
 }

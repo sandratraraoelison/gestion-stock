@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { MovementType, Prisma, Product, StockMovement } from '@prisma/client';
 import { DomainError } from '../common/errors';
 import { productToDto } from '../common/serialize';
+import { AuditService } from '../audit/audit.service';
 
 type Tx = Prisma.TransactionClient;
 
@@ -20,6 +21,7 @@ export interface CreateProductInput {
   stockQty?: number;
   lowStockThreshold?: number;
   createdAt?: string | Date;
+  userId?: string | null;
 }
 
 export type ProductChanges = Partial<{
@@ -80,6 +82,8 @@ function parseDate(value: string | Date | undefined, fallback: Date): Date {
  */
 @Injectable()
 export class InventoryCore {
+  constructor(private readonly audit: AuditService) {}
+
   async createProduct(tx: Tx, shopId: string, input: CreateProductInput): Promise<Product> {
     if (!input.name?.trim()) throw new DomainError(400, 'invalid_product', 'Le nom du produit est obligatoire.');
     if (!input.sku?.trim()) throw new DomainError(400, 'invalid_product', 'Le code (SKU) est obligatoire.');
@@ -132,6 +136,13 @@ export class InventoryCore {
           },
         });
       }
+      await this.audit.log(tx, shopId, input.userId, {
+        action: 'product.create',
+        entityType: 'product',
+        entityId: product.id,
+        summary: `Produit créé : ${product.name} (${product.sku}), prix ${product.price} Ar, stock initial ${product.stockQty}`,
+        details: { price: product.price, costPrice: product.costPrice, stockQty: product.stockQty },
+      });
       return product;
     } catch (error) {
       if (isUniqueViolation(error)) {
@@ -147,6 +158,7 @@ export class InventoryCore {
     productId: string,
     changes: ProductChanges,
     baseVersion?: number,
+    userId?: string | null,
   ): Promise<Product> {
     const existing = await tx.product.findFirst({ where: { id: productId, shopId } });
     if (!existing || existing.deletedAt) {
@@ -200,10 +212,47 @@ export class InventoryCore {
     }
 
     try {
-      return await tx.product.update({
+      const updated = await tx.product.update({
         where: { id: existing.id },
         data: { ...data, version: { increment: 1 }, updatedAt: new Date() },
       });
+      const parts: string[] = [];
+      const details: Record<string, unknown> = {};
+      if (changes.name !== undefined && changes.name.trim() !== existing.name) {
+        parts.push(`nom : « ${existing.name} » → « ${updated.name} »`);
+      }
+      if (changes.sku !== undefined && updated.sku !== existing.sku) {
+        parts.push(`code : ${existing.sku} → ${updated.sku}`);
+      }
+      if (changes.price !== undefined && updated.price !== existing.price) {
+        parts.push(`prix : ${existing.price} → ${updated.price} Ar`);
+        details.priceBefore = existing.price;
+        details.priceAfter = updated.price;
+      }
+      if (changes.costPrice !== undefined && updated.costPrice !== existing.costPrice) {
+        parts.push(`prix d’achat : ${existing.costPrice ?? '—'} → ${updated.costPrice ?? '—'} Ar`);
+        details.costPriceBefore = existing.costPrice;
+        details.costPriceAfter = updated.costPrice;
+      }
+      if (changes.lowStockThreshold !== undefined && updated.lowStockThreshold !== existing.lowStockThreshold) {
+        parts.push(`seuil de stock bas : ${existing.lowStockThreshold} → ${updated.lowStockThreshold}`);
+      }
+      if (changes.category !== undefined && updated.category !== existing.category) {
+        parts.push(`catégorie : ${existing.category ?? '—'} → ${updated.category ?? '—'}`);
+      }
+      if (changes.unit !== undefined && updated.unit !== existing.unit) {
+        parts.push(`unité : ${existing.unit} → ${updated.unit}`);
+      }
+      if (parts.length > 0) {
+        await this.audit.log(tx, shopId, userId, {
+          action: 'product.update',
+          entityType: 'product',
+          entityId: updated.id,
+          summary: `Produit modifié : ${updated.name} — ${parts.join(', ')}`,
+          details,
+        });
+      }
+      return updated;
     } catch (error) {
       if (isUniqueViolation(error)) {
         throw new DomainError(409, 'sku_taken', 'Ce code (SKU) est déjà utilisé par un autre produit.');
@@ -212,15 +261,22 @@ export class InventoryCore {
     }
   }
 
-  async deleteProduct(tx: Tx, shopId: string, productId: string): Promise<Product> {
+  async deleteProduct(tx: Tx, shopId: string, productId: string, userId?: string | null): Promise<Product> {
     const existing = await tx.product.findFirst({ where: { id: productId, shopId } });
     if (!existing) throw new DomainError(404, 'product_not_found', 'Produit introuvable.');
     if (existing.deletedAt) return existing;
     const now = new Date();
-    return tx.product.update({
+    const deleted = await tx.product.update({
       where: { id: existing.id },
       data: { deletedAt: now, updatedAt: now, version: { increment: 1 } },
     });
+    await this.audit.log(tx, shopId, userId, {
+      action: 'product.delete',
+      entityType: 'product',
+      entityId: existing.id,
+      summary: `Produit supprimé : ${existing.name} (${existing.sku})`,
+    });
+    return deleted;
   }
 
   async adjustStock(
@@ -270,6 +326,14 @@ export class InventoryCore {
         userId: input.userId ?? null,
         createdAt: parseDate(input.createdAt, now),
       },
+    });
+    const before = existing.stockQty;
+    await this.audit.log(tx, shopId, input.userId, {
+      action: 'stock.adjust',
+      entityType: 'product',
+      entityId: product.id,
+      summary: `Stock modifié : ${product.name} ${before} → ${product.stockQty} (${input.delta > 0 ? '+' : ''}${input.delta})${movement.reason ? ` — ${movement.reason}` : ''}`,
+      details: { stockBefore: before, stockAfter: product.stockQty, delta: input.delta, reason: movement.reason, type: movement.type },
     });
     return { product, movement };
   }

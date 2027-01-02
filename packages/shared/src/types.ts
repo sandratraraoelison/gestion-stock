@@ -33,6 +33,8 @@ export interface UserDto {
   email: string;
   role: Role;
   shopName: string;
+  /** Point de vente actif de la session. */
+  shopId?: string;
   active?: boolean;
 }
 
@@ -48,6 +50,44 @@ export interface ShopDto {
   phone: string | null;
   nif: string | null;
   stat: string | null;
+}
+
+/** Point de vente (boutique) accessible par le compte connecté. */
+export interface ShopPointDto {
+  id: string;
+  name: string;
+  address: string | null;
+  /** Point de vente principal du compte (celui de l'utilisateur). */
+  isHome: boolean;
+}
+
+export interface AuditLogDto {
+  id: string;
+  userId: string | null;
+  userName: string;
+  action: string;
+  entityType: string;
+  entityId: string | null;
+  summary: string;
+  details: Record<string, unknown> | null;
+  createdAt: string;
+}
+
+export interface ProductImportRow {
+  name: string;
+  sku: string;
+  category?: string | null;
+  unit?: string | null;
+  price: number;
+  costPrice?: number | null;
+  stockQty?: number;
+  lowStockThreshold?: number;
+}
+
+export interface ProductImportResultDto {
+  created: number;
+  skipped: string[];
+  errors: { line: number; message: string }[];
 }
 
 export interface ProductDto {

@@ -154,6 +154,7 @@ export class SyncService {
             amount: payload.amount,
             method: payload.method,
             createdAt: payload.createdAt,
+            userId,
           }),
         );
         return 'applied';
@@ -178,6 +179,7 @@ export class SyncService {
             stockQty: payload.stockQty,
             lowStockThreshold: payload.lowStockThreshold,
             createdAt: payload.createdAt,
+            userId,
           }),
         );
         return 'applied';
@@ -186,7 +188,7 @@ export class SyncService {
       case 'product.update': {
         const { productId, baseVersion, changes } = op.payload;
         await this.prisma.$transaction((tx) =>
-          this.inventory.updateProduct(tx, shopId, productId, changes, baseVersion),
+          this.inventory.updateProduct(tx, shopId, productId, changes, baseVersion, userId),
         );
         return 'applied';
       }
@@ -197,7 +199,7 @@ export class SyncService {
         });
         if (!existing) throw new DomainError(404, 'product_not_found', 'Produit introuvable.');
         if (existing.deletedAt) return 'duplicate';
-        await this.prisma.$transaction((tx) => this.inventory.deleteProduct(tx, shopId, existing.id));
+        await this.prisma.$transaction((tx) => this.inventory.deleteProduct(tx, shopId, existing.id, userId));
         return 'applied';
       }
 

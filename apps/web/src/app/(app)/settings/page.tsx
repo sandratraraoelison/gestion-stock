@@ -11,6 +11,7 @@ import { formatAr } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { Language, Theme, useSettings } from '@/lib/settings/SettingsContext';
 import { AccountSecurityCard, SellersCard, ShopLegalCard } from '@/components/settings/AccountSettingsCards';
+import { BackupCard, InstallAppCard, ShopPointsCard } from '@/components/settings/OperationsCards';
 import { Button } from '@/components/ui/Button';
 import { Card, PageHeader, SectionHeader } from '@/components/ui/Card';
 import { Input, Select } from '@/components/ui/Input';
@@ -97,6 +98,11 @@ const FEATURES: { group: string; items: string[] }[] = [
       'Changement de mot de passe et mot de passe oublié',
       'Vendeurs désactivables et mot de passe réinitialisable',
       'Mentions légales (adresse, NIF, STAT) sur la facture',
+      'Import de produits depuis un fichier CSV',
+      'Sauvegarde complète de la boutique en JSON et restauration',
+      'Journal d’audit : qui a changé un prix ou un stock, et quand',
+      'Plusieurs points de vente sur un même compte',
+      'Installation sur ordinateur et téléphone avec aide pas-à-pas',
     ],
   },
 ];
@@ -333,8 +339,11 @@ export default function SettingsPage() {
         </Card>
 
         <ShopLegalCard />
+        <ShopPointsCard />
         <SellersCard />
         <AccountSecurityCard />
+        <BackupCard />
+        <InstallAppCard />
 
         <Card>
           <SectionHeader

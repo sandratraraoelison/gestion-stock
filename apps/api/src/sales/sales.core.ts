@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { Payment, PaymentMethod, Prisma, SaleStatus } from '@prisma/client';
 import { PaymentMethod as SharedPaymentMethod, planPayment, planSale } from '@gestion/shared';
+import { AuditService } from '../audit/audit.service';
 import { DomainError } from '../common/errors';
 import { saleInclude, SaleWithRelations } from '../common/serialize';
 
@@ -32,6 +33,7 @@ export interface AddPaymentCoreInput {
   amount: number;
   method: SharedPaymentMethod;
   createdAt?: string | Date;
+  userId?: string | null;
 }
 
 export interface ReturnLineCoreInput {
@@ -66,6 +68,8 @@ function cleanText(value: string | null | undefined): string | null {
  */
 @Injectable()
 export class SalesCore {
+  constructor(private readonly audit: AuditService) {}
+
   async createSale(tx: Tx, shopId: string, userId: string, input: CreateSaleCoreInput): Promise<SaleWithRelations> {
     if (!Array.isArray(input.items) || input.items.length === 0) {
       throw new DomainError(400, 'empty_cart', 'La vente doit contenir au moins un article.');
@@ -212,6 +216,14 @@ export class SalesCore {
       });
     }
 
+    await this.audit.log(tx, shopId, userId, {
+      action: 'sale.create',
+      entityType: 'sale',
+      entityId: saleId,
+      summary: `Vente ${number} : ${plan.sale.total} Ar, ${plan.sale.items.length} article(s), payé ${plan.sale.paidAmount} Ar`,
+      details: { number, total: plan.sale.total, paidAmount: plan.sale.paidAmount, customerId: customer?.id ?? null },
+    });
+
     return tx.sale.findUniqueOrThrow({ where: { id: saleId }, include: saleInclude });
   }
 
@@ -252,6 +264,14 @@ export class SalesCore {
         data: { creditBalance: { decrement: input.amount }, updatedAt: now },
       });
     }
+
+    await this.audit.log(tx, shopId, input.userId ?? null, {
+      action: 'payment.create',
+      entityType: 'sale',
+      entityId: sale.id,
+      summary: `Paiement de ${input.amount} Ar sur la vente ${sale.number} (${input.method})`,
+      details: { saleId: sale.id, amount: input.amount, method: input.method },
+    });
 
     return payment;
   }
@@ -322,6 +342,14 @@ export class SalesCore {
         cancelReason: cleanText(input.reason),
         updatedAt: now,
       },
+    });
+
+    await this.audit.log(tx, shopId, userId, {
+      action: 'sale.cancel',
+      entityType: 'sale',
+      entityId: sale.id,
+      summary: `Vente ${sale.number} annulée : ${sale.total} Ar, ${sale.items.length} article(s) remis en stock, crédit effacé ${remaining} Ar`,
+      details: { number: sale.number, total: sale.total, paidAmount: sale.paidAmount, reason: cleanText(input.reason) },
     });
 
     return tx.sale.findUniqueOrThrow({ where: { id: sale.id }, include: saleInclude });
@@ -446,6 +474,14 @@ export class SalesCore {
         data: { creditBalance: { decrement: total }, updatedAt: now },
       });
     }
+
+    await this.audit.log(tx, shopId, userId, {
+      action: 'sale.return',
+      entityType: 'sale',
+      entityId: sale.id,
+      summary: `Retour sur la vente ${sale.number} : avoir ${number} de ${total} Ar${restocked ? ' (articles remis en stock)' : ''}`,
+      details: { number, saleNumber: sale.number, total, restocked, reason: cleanText(input.reason) },
+    });
 
     const updated = await tx.sale.findUniqueOrThrow({ where: { id: sale.id }, include: saleInclude });
     return { sale: updated, returnId, number };

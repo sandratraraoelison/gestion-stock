@@ -4,6 +4,7 @@ import { IsArray, IsInt, IsOptional, IsString, MaxLength, Min, ValidateNested } 
 import { Body, Controller, Delete, Get, Injectable, Param, Patch, Post } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { InventorySessionDto } from '@gestion/shared';
+import { AuditService } from '../audit/audit.service';
 import { AuthUser } from '../common/auth.types';
 import { CurrentUser, Roles } from '../common/decorators';
 import { DomainError } from '../common/errors';
@@ -67,6 +68,7 @@ export class InventorySessionsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly inventory: InventoryCore,
+    private readonly audit: AuditService,
   ) {}
 
   async list(shopId: string): Promise<InventorySessionDto[]> {
@@ -165,6 +167,14 @@ export class InventorySessionsService {
       await tx.inventorySession.update({
         where: { id: session.id },
         data: { status: 'CLOSED', closedAt: now },
+      });
+      const gapCount = counted.filter((item) => (item.countedQty ?? 0) !== item.expectedQty).length;
+      await this.audit.log(tx, shopId, userId, {
+        action: 'inventory.close',
+        entityType: 'inventory',
+        entityId: session.id,
+        summary: `Inventaire clôturé : ${counted.length} produit(s) compté(s), ${gapCount} écart(s) appliqué(s) au stock`,
+        details: { counted: counted.length, gaps: gapCount },
       });
     });
     return this.get(shopId, id);

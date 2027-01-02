@@ -36,6 +36,9 @@ async function bootstrap(): Promise<void> {
   assertProductionConfig();
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
+  // Les sauvegardes JSON et les imports CSV peuvent dépasser la limite par défaut (100 ko).
+  app.useBodyParser('json', { limit: '25mb' });
+
   // Derrière un proxy (Render, reverse proxy), req.ip doit refléter le client
   // pour que la limitation de débit s'applique par adresse.
   app.set('trust proxy', 1);

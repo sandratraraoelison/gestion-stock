@@ -1,4 +1,4 @@
-import { IsBoolean, IsEmail, IsNotEmpty, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsBoolean, IsEmail, IsNotEmpty, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 
 export class LoginDto {
   @IsEmail({}, { message: 'Adresse e-mail invalide.' })
@@ -81,4 +81,22 @@ export class ResetUserPasswordDto {
 export class UpdateUserActiveDto {
   @IsBoolean()
   active: boolean;
+}
+
+export class SwitchShopDto {
+  @IsString()
+  @IsNotEmpty({ message: 'Point de vente manquant.' })
+  shopId: string;
+}
+
+export class CreatePointDto {
+  @IsString()
+  @IsNotEmpty({ message: 'Le nom du point de vente est obligatoire.' })
+  @MaxLength(120)
+  name: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  address?: string | null;
 }

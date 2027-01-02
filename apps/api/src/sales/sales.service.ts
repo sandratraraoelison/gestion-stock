@@ -31,9 +31,9 @@ export class SalesService {
     return saleToDto(sale);
   }
 
-  async addPayment(shopId: string, saleId: string, dto: AddPaymentDto): Promise<SaleDto> {
+  async addPayment(shopId: string, saleId: string, dto: AddPaymentDto, userId?: string): Promise<SaleDto> {
     await this.prisma.$transaction((tx) =>
-      this.core.addPayment(tx, shopId, { id: dto.id, saleId, amount: dto.amount, method: dto.method }),
+      this.core.addPayment(tx, shopId, { id: dto.id, saleId, amount: dto.amount, method: dto.method, userId: userId ?? null }),
     );
     return this.get(shopId, saleId);
   }

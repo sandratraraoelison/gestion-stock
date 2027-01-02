@@ -3,7 +3,8 @@ import { JwtService } from '@nestjs/jwt';
 import { Prisma, Shop, User } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { createHash, randomBytes } from 'node:crypto';
-import { AuthResponse, Role, UserDto } from '@gestion/shared';
+import { AuthResponse, Role, ShopPointDto, UserDto } from '@gestion/shared';
+import { AuditService } from '../audit/audit.service';
 import { DomainError } from '../common/errors';
 import { DemoSeeder } from '../demo/demo.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -28,10 +29,22 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
     private readonly demoSeeder: DemoSeeder,
+    private readonly audit: AuditService,
   ) {}
 
-  private toUserDto(user: Pick<User, 'id' | 'name' | 'email' | 'role'> & { active?: boolean }, shopName: string): UserDto {
-    return { id: user.id, name: user.name, email: user.email, role: user.role, shopName, active: user.active ?? true };
+  private toUserDto(
+    user: Pick<User, 'id' | 'name' | 'email' | 'role' | 'shopId'> & { active?: boolean },
+    shopName: string,
+  ): UserDto {
+    return {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      shopName,
+      shopId: user.shopId,
+      active: user.active ?? true,
+    };
   }
 
   private issueSession(user: UserWithShop): AuthResponse {
@@ -108,6 +121,12 @@ export class AuthService {
         data: { shopId, name: dto.name.trim(), email, passwordHash, role: 'SELLER' satisfies Role },
       });
       const shop = await this.prisma.shop.findUnique({ where: { id: shopId } });
+      await this.audit.log(this.prisma, shopId, null, {
+        action: 'user.create',
+        entityType: 'user',
+        entityId: user.id,
+        summary: `Compte vendeur créé : ${user.name} (${user.email})`,
+      });
       return this.toUserDto(user, shop?.name ?? '');
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
@@ -132,6 +151,12 @@ export class AuthService {
     const user = await this.prisma.user.findFirst({ where: { id: userId, shopId }, include: { shop: true } });
     if (!user) throw new DomainError(404, 'user_not_found', 'Utilisateur introuvable.');
     const updated = await this.prisma.user.update({ where: { id: user.id }, data: { active } });
+    await this.audit.log(this.prisma, shopId, actorId, {
+      action: 'user.active',
+      entityType: 'user',
+      entityId: user.id,
+      summary: active ? `Compte vendeur réactivé : ${user.name}` : `Compte vendeur désactivé : ${user.name}`,
+    });
     return this.toUserDto(updated, user.shop.name);
   }
 
@@ -140,7 +165,68 @@ export class AuthService {
     if (!user) throw new DomainError(404, 'user_not_found', 'Utilisateur introuvable.');
     const passwordHash = await bcrypt.hash(password, 10);
     const updated = await this.prisma.user.update({ where: { id: user.id }, data: { passwordHash } });
+    await this.audit.log(this.prisma, shopId, null, {
+      action: 'user.password-reset',
+      entityType: 'user',
+      entityId: user.id,
+      summary: `Mot de passe réinitialisé pour ${user.name} (${user.email})`,
+    });
     return this.toUserDto(updated, user.shop.name);
+  }
+
+  /** Points de vente accessibles : boutique principale + points ajoutés par le patron. */
+  async listPoints(userId: string): Promise<ShopPointDto[]> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: { shop: true, shops: { include: { shop: true } } },
+    });
+    if (!user) throw new DomainError(401, 'invalid_session', 'Session invalide.');
+    const points: ShopPointDto[] = [
+      { id: user.shop.id, name: user.shop.name, address: user.shop.address, isHome: true },
+    ];
+    for (const link of user.shops) {
+      if (link.shopId === user.shopId) continue;
+      points.push({ id: link.shop.id, name: link.shop.name, address: link.shop.address, isHome: false });
+    }
+    return points;
+  }
+
+  /** Crée un nouveau point de vente rattaché au compte du patron (sans basculer dessus). */
+  async createPoint(userId: string, input: { name: string; address?: string | null }): Promise<ShopPointDto> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new DomainError(401, 'invalid_session', 'Session invalide.');
+    if (user.role !== 'OWNER') {
+      throw new DomainError(403, 'owner_only', 'Seul le patron peut créer un point de vente.');
+    }
+    const name = input.name?.trim();
+    if (!name) throw new DomainError(400, 'invalid_shop', 'Le nom du point de vente est obligatoire.');
+    const address = input.address?.trim() ? input.address.trim() : null;
+    const shop = await this.prisma.shop.create({
+      data: { name, address, userShops: { create: { userId } } },
+    });
+    await this.audit.log(this.prisma, user.shopId, userId, {
+      action: 'shop.create',
+      entityType: 'shop',
+      entityId: shop.id,
+      summary: `Point de vente créé : ${shop.name}`,
+    });
+    return { id: shop.id, name: shop.name, address: shop.address, isHome: false };
+  }
+
+  /** Bascule la session sur un autre point de vente accessible (nouveau jeton). */
+  async switchShop(userId: string, shopId: string): Promise<AuthResponse> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, include: { shop: true } });
+    if (!user || !user.active) throw new DomainError(401, 'invalid_session', 'Session invalide.');
+    let target: { id: string; name: string } = user.shop;
+    if (shopId !== user.shopId) {
+      const access = await this.prisma.userShop.findUnique({
+        where: { userId_shopId: { userId, shopId } },
+        include: { shop: true },
+      });
+      if (!access) throw new DomainError(403, 'shop_forbidden', 'Vous n’avez pas accès à ce point de vente.');
+      target = access.shop;
+    }
+    return this.issueSession({ ...user, shopId: target.id, shop: { name: target.name } });
   }
 
   async changePassword(userId: string, currentPassword: string, newPassword: string): Promise<void> {
