@@ -67,7 +67,7 @@ export class DemoSeeder {
     private readonly inventory: InventoryCore,
   ) {}
 
-  async seed(): Promise<{ shopId: string; user: { id: string; name: string; email: string; role: 'OWNER' | 'SELLER'; shopId: string; passwordHash: string; createdAt: Date }; shop: { id: string; name: string; createdAt: Date } }> {
+  async seed(): Promise<{ shopId: string; user: { id: string; name: string; email: string; role: 'OWNER' | 'SELLER'; shopId: string; passwordHash: string; active: boolean; tokenVersion: number; emailVerifiedAt: Date | null; createdAt: Date }; shop: { id: string; name: string; createdAt: Date } }> {
     const suffix = randomUUID().slice(0, 8);
     const shop = await this.prisma.shop.create({ data: { name: DEMO_SHOP_NAME } });
     const passwordHash = await bcrypt.hash(randomUUID(), 10);
@@ -78,6 +78,8 @@ export class DemoSeeder {
         email: `demo-${suffix}@duka.demo`,
         passwordHash,
         role: 'OWNER',
+        // Adresse fictive : rien à confirmer.
+        emailVerifiedAt: new Date(),
       },
     });
 

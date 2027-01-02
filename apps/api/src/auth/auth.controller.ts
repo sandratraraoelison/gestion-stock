@@ -1,5 +1,6 @@
-import { Body, Controller, Get, Param, Patch, Post, Put } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Put, Req, Res } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
+import { Request, Response } from 'express';
 import { AuthResponse, ShopPointDto, UserDto } from '@gestion/shared';
 import { AuthUser } from '../common/auth.types';
 import { CurrentUser, Public, Roles } from '../common/decorators';
@@ -16,32 +17,56 @@ import {
   SetUserShopsDto,
   SwitchShopDto,
   UpdateUserActiveDto,
+  VerifyEmailDto,
 } from './dto';
+import { clearSessionCookie, setSessionCookie } from './session-cookie';
 
 @Controller('auth')
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
+  /** Pose le cookie de session httpOnly et renvoie la réponse (le jeton sert de repli). */
+  private withSession(req: Request, res: Response, auth: AuthResponse): AuthResponse {
+    setSessionCookie(req, res, auth.token);
+    return auth;
+  }
+
   @Public()
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('register')
-  register(@Body() dto: RegisterDto): Promise<AuthResponse> {
-    return this.auth.register(dto);
+  async register(
+    @Body() dto: RegisterDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AuthResponse> {
+    return this.withSession(req, res, await this.auth.register(dto));
   }
 
   @Public()
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('login')
-  login(@Body() dto: LoginDto): Promise<AuthResponse> {
-    return this.auth.login(dto);
+  async login(
+    @Body() dto: LoginDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AuthResponse> {
+    return this.withSession(req, res, await this.auth.login(dto));
   }
 
   /** Crée une boutique de démonstration déjà remplie et ouvre une session patron. */
   @Public()
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Post('demo')
-  demo(): Promise<AuthResponse> {
-    return this.auth.demo();
+  async demo(@Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<AuthResponse> {
+    return this.withSession(req, res, await this.auth.demo());
+  }
+
+  /** Ferme la session : efface le cookie de session. */
+  @Public()
+  @Post('logout')
+  logout(@Req() req: Request, @Res({ passthrough: true }) res: Response): { ok: true } {
+    clearSessionCookie(req, res);
+    return { ok: true };
   }
 
   @Public()
@@ -57,6 +82,20 @@ export class AuthController {
   async resetPassword(@Body() dto: ResetPasswordDto): Promise<{ ok: true }> {
     await this.auth.resetPassword(dto.token, dto.password);
     return { ok: true };
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('verify-email')
+  async verifyEmail(@Body() dto: VerifyEmailDto): Promise<{ ok: true }> {
+    await this.auth.verifyEmail(dto.token);
+    return { ok: true };
+  }
+
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
+  @Post('resend-verification')
+  resendVerification(@CurrentUser() user: AuthUser): Promise<{ sent: boolean }> {
+    return this.auth.resendVerification(user.userId);
   }
 
   @Get('me')
@@ -79,14 +118,23 @@ export class AuthController {
 
   /** Bascule la session sur un autre point de vente (nouveau jeton). */
   @Post('switch-shop')
-  switchShop(@CurrentUser() user: AuthUser, @Body() dto: SwitchShopDto): Promise<AuthResponse> {
-    return this.auth.switchShop(user.userId, dto.shopId);
+  async switchShop(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: SwitchShopDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AuthResponse> {
+    return this.withSession(req, res, await this.auth.switchShop(user.userId, dto.shopId));
   }
 
   @Post('change-password')
-  async changePassword(@CurrentUser() user: AuthUser, @Body() dto: ChangePasswordDto): Promise<{ ok: true }> {
-    await this.auth.changePassword(user.userId, dto.currentPassword, dto.newPassword);
-    return { ok: true };
+  async changePassword(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: ChangePasswordDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AuthResponse> {
+    return this.withSession(req, res, await this.auth.changePassword(user.userId, dto.currentPassword, dto.newPassword));
   }
 
   @Roles('OWNER')

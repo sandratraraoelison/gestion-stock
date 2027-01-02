@@ -12,11 +12,14 @@ import { CreateSellerDto, LoginDto, RegisterDto } from './dto';
 
 type UserWithShop = Pick<User, 'id' | 'shopId' | 'role' | 'name' | 'email'> & {
   active?: boolean;
+  tokenVersion?: number;
+  emailVerifiedAt?: Date | null;
   shop: Pick<Shop, 'name'>;
   shops?: { shopId: string }[];
 };
 
 const RESET_TTL_MS = 30 * 60 * 1000;
+const VERIFY_TTL_MS = 24 * 60 * 60 * 1000;
 
 function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
@@ -36,6 +39,7 @@ export class AuthService {
   private toUserDto(
     user: Pick<User, 'id' | 'name' | 'email' | 'role' | 'shopId'> & {
       active?: boolean;
+      emailVerifiedAt?: Date | null;
       shops?: { shopId: string }[];
     },
     shopName: string,
@@ -50,6 +54,8 @@ export class AuthService {
       shopId: user.shopId,
       shopIds: [user.shopId, ...extra],
       active: user.active ?? true,
+      emailVerified: Boolean(user.emailVerifiedAt),
+      verificationEnabled: this.mailConfigured(),
     };
   }
 
@@ -62,7 +68,13 @@ export class AuthService {
   }
 
   private issueSession(user: UserWithShop): AuthResponse {
-    const token = this.jwt.sign({ sub: user.id, shopId: user.shopId, role: user.role, name: user.name });
+    const token = this.jwt.sign({
+      sub: user.id,
+      shopId: user.shopId,
+      role: user.role,
+      name: user.name,
+      tv: user.tokenVersion ?? 0,
+    });
     return { token, user: this.toUserDto(user, user.shop.name) };
   }
 
@@ -70,8 +82,64 @@ export class AuthService {
     return email.trim().toLowerCase();
   }
 
-  private async emailConfigured(): Promise<boolean> {
+  /** Vrai quand le service d'e-mail (Resend) est configuré sur le serveur. */
+  private mailConfigured(): boolean {
     return Boolean(process.env.RESEND_API_KEY && process.env.MAIL_FROM);
+  }
+
+  /** Adresse publique du front, pour construire les liens des e-mails. */
+  private webBase(): string {
+    const base = (process.env.WEB_ORIGIN ?? 'http://localhost:3000')
+      .split(',')[0]
+      .trim()
+      .replace(/\.$/, '')
+      .replace(/\*$/, '')
+      .replace(/\/+$/, '');
+    return base || 'http://localhost:3000';
+  }
+
+  private async sendMail(to: string, subject: string, text: string): Promise<boolean> {
+    const apiKey = process.env.RESEND_API_KEY;
+    const from = process.env.MAIL_FROM;
+    if (!apiKey || !from) return false;
+    try {
+      const response = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ from, to: [to], subject, text }),
+      });
+      if (!response.ok) {
+        this.logger.warn(`Envoi d’e-mail refusé (${response.status}).`);
+        return false;
+      }
+      return true;
+    } catch (error) {
+      this.logger.warn(`Envoi d’e-mail impossible : ${error instanceof Error ? error.message : String(error)}`);
+      return false;
+    }
+  }
+
+  /** Crée un lien de confirmation et l'envoie (si le service d'e-mail est configuré). */
+  private async sendVerification(user: { id: string; email: string }): Promise<boolean> {
+    if (!this.mailConfigured()) return false;
+    const token = randomBytes(32).toString('hex');
+    await this.prisma.emailVerification.create({
+      data: {
+        userId: user.id,
+        tokenHash: hashToken(token),
+        expiresAt: new Date(Date.now() + VERIFY_TTL_MS),
+      },
+    });
+    const link = `${this.webBase()}/verify-email?token=${token}`;
+    const sent = await this.sendMail(
+      user.email,
+      'Duka — confirmez votre adresse e-mail',
+      `Bonjour,\n\nPour confirmer l’adresse e-mail de votre compte Duka, ouvrez ce lien (valable 24 heures) :\n${link}\n\nSi vous n’êtes pas à l’origine de cette inscription, ignorez cet e-mail.`,
+    );
+    if (!sent && process.env.NODE_ENV !== 'production') {
+      this.logger.log(`Lien de confirmation pour ${user.email} : ${link}`);
+    }
+    return sent;
   }
 
   async register(dto: RegisterDto): Promise<AuthResponse> {
@@ -80,6 +148,8 @@ export class AuthService {
     if (existing) throw new DomainError(409, 'email_taken', 'Cette adresse e-mail est déjà utilisée.');
 
     const passwordHash = await bcrypt.hash(dto.password, 10);
+    // Sans service d'e-mail, la confirmation est impossible : le compte est validé d'office.
+    const mailOn = this.mailConfigured();
     const shop = await this.prisma.shop.create({
       data: {
         name: dto.shopName.trim(),
@@ -89,12 +159,14 @@ export class AuthService {
             email,
             passwordHash,
             role: 'OWNER',
+            emailVerifiedAt: mailOn ? null : new Date(),
           },
         },
       },
       include: { users: true },
     });
     const owner = shop.users[0];
+    if (mailOn) await this.sendVerification(owner);
     return this.issueSession({ ...owner, shop });
   }
 
@@ -112,8 +184,6 @@ export class AuthService {
           entityId: user.id,
           summary: `Connexion échouée : ${user.email} (mot de passe incorrect)`,
         });
-      } else {
-        this.logger.warn(`Connexion échouée pour une adresse inconnue : ${this.normalizeEmail(dto.email)}`);
       }
       throw new DomainError(401, 'invalid_credentials', 'E-mail ou mot de passe incorrect.');
     }
@@ -140,6 +210,35 @@ export class AuthService {
     return this.toUserDto(user, user.shop.name);
   }
 
+  /** Confirme l'adresse e-mail avec le jeton reçu par e-mail. */
+  async verifyEmail(token: string): Promise<void> {
+    const record = await this.prisma.emailVerification.findFirst({
+      where: { tokenHash: hashToken(token), usedAt: null, expiresAt: { gt: new Date() } },
+      include: { user: true },
+    });
+    if (!record) {
+      throw new DomainError(400, 'invalid_token', 'Ce lien de confirmation est invalide ou expiré.');
+    }
+    await this.prisma.$transaction([
+      this.prisma.user.update({ where: { id: record.userId }, data: { emailVerifiedAt: new Date() } }),
+      this.prisma.emailVerification.update({ where: { id: record.id }, data: { usedAt: new Date() } }),
+    ]);
+    await this.audit.log(this.prisma, record.user.shopId, record.userId, {
+      action: 'user.email-verified',
+      entityType: 'user',
+      entityId: record.userId,
+      summary: `Adresse e-mail confirmée : ${record.user.email}`,
+    });
+  }
+
+  /** Renvoie un lien de confirmation à l'utilisateur connecté. */
+  async resendVerification(userId: string): Promise<{ sent: boolean }> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user || user.emailVerifiedAt || !this.mailConfigured()) return { sent: false };
+    const sent = await this.sendVerification(user);
+    return { sent };
+  }
+
   async createSeller(actorId: string, dto: CreateSellerDto): Promise<UserDto> {
     const shopId = await this.homeShopId(actorId);
     const email = this.normalizeEmail(dto.email);
@@ -148,8 +247,16 @@ export class AuthService {
 
     const passwordHash = await bcrypt.hash(dto.password, 10);
     try {
+      // Le patron crée le compte : l'adresse est validée sans confirmation par e-mail.
       const user = await this.prisma.user.create({
-        data: { shopId, name: dto.name.trim(), email, passwordHash, role: 'SELLER' satisfies Role },
+        data: {
+          shopId,
+          name: dto.name.trim(),
+          email,
+          passwordHash,
+          role: 'SELLER' satisfies Role,
+          emailVerifiedAt: new Date(),
+        },
       });
       const shop = await this.prisma.shop.findUnique({ where: { id: shopId } });
       await this.audit.log(this.prisma, shopId, null, {
@@ -232,7 +339,11 @@ export class AuthService {
       include: { shop: true, shops: { select: { shopId: true } } },
     });
     if (!user) throw new DomainError(404, 'user_not_found', 'Utilisateur introuvable.');
-    const updated = await this.prisma.user.update({ where: { id: user.id }, data: { active } });
+    // Désactivation : les jetons en cours du vendeur sont révoqués immédiatement.
+    const updated = await this.prisma.user.update({
+      where: { id: user.id },
+      data: active ? { active } : { active, tokenVersion: { increment: 1 } },
+    });
     await this.audit.log(this.prisma, shopId, actorId, {
       action: 'user.active',
       entityType: 'user',
@@ -250,7 +361,11 @@ export class AuthService {
     });
     if (!user) throw new DomainError(404, 'user_not_found', 'Utilisateur introuvable.');
     const passwordHash = await bcrypt.hash(password, 10);
-    const updated = await this.prisma.user.update({ where: { id: user.id }, data: { passwordHash } });
+    // Nouveau mot de passe : les sessions ouvertes du vendeur sont révoquées.
+    const updated = await this.prisma.user.update({
+      where: { id: user.id },
+      data: { passwordHash, tokenVersion: { increment: 1 } },
+    });
     await this.audit.log(this.prisma, shopId, null, {
       action: 'user.password-reset',
       entityType: 'user',
@@ -315,7 +430,8 @@ export class AuthService {
     return this.issueSession({ ...user, shopId: target.id, shop: { name: target.name } });
   }
 
-  async changePassword(userId: string, currentPassword: string, newPassword: string): Promise<void> {
+  /** Change le mot de passe et renvoie une session neuve ; les autres sessions sont révoquées. */
+  async changePassword(userId: string, currentPassword: string, newPassword: string): Promise<AuthResponse> {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw new DomainError(401, 'invalid_session', 'Session invalide.');
     const valid = await bcrypt.compare(currentPassword, user.passwordHash);
@@ -323,62 +439,45 @@ export class AuthService {
     const same = await bcrypt.compare(newPassword, user.passwordHash);
     if (same) throw new DomainError(400, 'same_password', 'Le nouveau mot de passe doit être différent de l’actuel.');
     const passwordHash = await bcrypt.hash(newPassword, 10);
-    await this.prisma.user.update({ where: { id: userId }, data: { passwordHash } });
-  }
-
-  private async sendResetEmail(to: string, link: string): Promise<boolean> {
-    const apiKey = process.env.RESEND_API_KEY;
-    const from = process.env.MAIL_FROM;
-    if (!apiKey || !from) return false;
-    try {
-      const response = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          from,
-          to: [to],
-          subject: 'Duka — réinitialisation de votre mot de passe',
-          text: `Bonjour,\n\nPour choisir un nouveau mot de passe Duka, ouvrez ce lien (valable 30 minutes) :\n${link}\n\nSi vous n’êtes pas à l’origine de cette demande, ignorez cet e-mail.`,
-        }),
-      });
-      if (!response.ok) {
-        this.logger.warn(`Envoi de l’e-mail de réinitialisation refusé (${response.status}).`);
-        return false;
-      }
-      return true;
-    } catch (error) {
-      this.logger.warn(`Envoi de l’e-mail de réinitialisation impossible : ${error instanceof Error ? error.message : String(error)}`);
-      return false;
-    }
+    const updated = await this.prisma.user.update({
+      where: { id: userId },
+      data: { passwordHash, tokenVersion: { increment: 1 } },
+      include: { shop: true },
+    });
+    return this.issueSession(updated);
   }
 
   /**
    * Demande de réinitialisation : envoie un lien par e-mail si le service
-   * d'e-mail est configuré (RESEND_API_KEY + MAIL_FROM). Sinon, écrit le lien
-   * dans les journaux du serveur et l'interface invite à contacter le support.
+   * d'e-mail est configuré (RESEND_API_KEY + MAIL_FROM). En production, le lien
+   * n'est jamais écrit dans les journaux ; en développement seulement.
    */
   async forgotPassword(emailRaw: string): Promise<{ emailConfigured: boolean }> {
     const email = this.normalizeEmail(emailRaw);
-    const configured = await this.emailConfigured();
+    const configured = this.mailConfigured();
     const user = await this.prisma.user.findUnique({ where: { email } });
     if (user && user.active) {
       const token = randomBytes(32).toString('hex');
-      const now = new Date();
       await this.prisma.passwordReset.create({
         data: {
           userId: user.id,
           tokenHash: hashToken(token),
-          expiresAt: new Date(now.getTime() + RESET_TTL_MS),
+          expiresAt: new Date(Date.now() + RESET_TTL_MS),
         },
       });
-      const base = (process.env.WEB_ORIGIN ?? 'http://localhost:3000').split(',')[0].trim().replace(/\.$/, '').replace(/\*$/, '').replace(/\/+$/, '');
-      const link = `${base || 'http://localhost:3000'}/reset-password?token=${token}`;
+      const link = `${this.webBase()}/reset-password?token=${token}`;
       if (configured) {
-        const sent = await this.sendResetEmail(user.email, link);
-        if (!sent) this.logger.warn(`Lien de réinitialisation non envoyé pour ${user.email} : ${link}`);
-      } else {
-        // Sans service d'e-mail, le lien reste disponible pour l'administrateur dans les journaux.
+        const sent = await this.sendMail(
+          user.email,
+          'Duka — réinitialisation de votre mot de passe',
+          `Bonjour,\n\nPour choisir un nouveau mot de passe Duka, ouvrez ce lien (valable 30 minutes) :\n${link}\n\nSi vous n’êtes pas à l’origine de cette demande, ignorez cet e-mail.`,
+        );
+        if (!sent) this.logger.warn(`Lien de réinitialisation non envoyé pour ${user.email}.`);
+      } else if (process.env.NODE_ENV !== 'production') {
+        // Développement uniquement : le lien reste consultable dans les journaux locaux.
         this.logger.log(`Lien de réinitialisation pour ${user.email} : ${link}`);
+      } else {
+        this.logger.warn(`Demande de réinitialisation pour ${user.email} : service d’e-mail non configuré.`);
       }
     }
     return { emailConfigured: configured };
@@ -393,7 +492,11 @@ export class AuthService {
     }
     const passwordHash = await bcrypt.hash(newPassword, 10);
     await this.prisma.$transaction([
-      this.prisma.user.update({ where: { id: record.userId }, data: { passwordHash } }),
+      // Nouveau mot de passe : toutes les sessions ouvertes sont révoquées.
+      this.prisma.user.update({
+        where: { id: record.userId },
+        data: { passwordHash, tokenVersion: { increment: 1 } },
+      }),
       this.prisma.passwordReset.update({ where: { id: record.id }, data: { usedAt: new Date() } }),
     ]);
   }

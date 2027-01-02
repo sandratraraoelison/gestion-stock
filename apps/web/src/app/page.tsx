@@ -1,6 +1,7 @@
 'use client';
 
 import { FormEvent, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, CloudOff, FileText, ShieldCheck, Sparkles, WifiOff } from 'lucide-react';
 import { useAuth } from '@/lib/auth/AuthContext';
@@ -274,6 +275,11 @@ export default function LoginPage() {
 
           <p className="mt-8 text-center text-xs text-slate-400">
             {t('Installez Duka depuis le menu de votre navigateur pour l’utiliser comme une application.')}
+          </p>
+          <p className="mt-2 text-center text-xs text-slate-400">
+            <Link href="/confidentialite" className="font-medium hover:text-brand-700 hover:underline">
+              {t('Politique de confidentialité')}
+            </Link>
           </p>
         </div>
       </section>

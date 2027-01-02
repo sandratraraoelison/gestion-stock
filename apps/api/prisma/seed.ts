@@ -24,8 +24,8 @@ async function main(): Promise<void> {
       name: 'Boutique Duka',
       users: {
         create: [
-          { name: 'Patron Duka', email, passwordHash, role: 'OWNER' },
-          { name: 'Vendeur Duka', email: 'vendeur@duka.mg', passwordHash, role: 'SELLER' },
+          { name: 'Patron Duka', email, passwordHash, role: 'OWNER', emailVerifiedAt: new Date() },
+          { name: 'Vendeur Duka', email: 'vendeur@duka.mg', passwordHash, role: 'SELLER', emailVerifiedAt: new Date() },
         ],
       },
     },

@@ -176,9 +176,19 @@ file et son effet disparaît : le stock revient tout seul.
 ## Sécurité
 
 - Mots de passe hachés avec BCrypt (coût 10), jetons JWT signés (7 jours, `JWT_SECRET`).
+- Session dans un cookie httpOnly `duka_session` (repli en en-tête Authorization pour les
+  navigateurs qui bloquent le cookie entre deux domaines). Le cookie est SameSite=None/Secure
+  en production et SameSite=Lax en local.
+- Révocation immédiate : `tokenVersion` sur `User`, incrémenté lors d'un changement de mot de
+  passe, d'une réinitialisation, d'une désactivation et d'une réinitialisation patron. Le garde
+  JWT compare la version du jeton à celle de la base.
+- Confirmation de l'adresse e-mail par lien (24 h) quand le service d'e-mail (Resend) est configuré.
 - Toutes les requêtes sont limitées à la boutique du jeton ; aucun identifiant fourni par le client
   n'est utilisé sans vérifier `shopId`.
 - Validation `class-validator` sur les DTO REST (`whitelist: true`) et validation manuelle
   exhaustive des opérations de synchronisation.
-- CORS restreint aux origines configurées (`WEB_ORIGIN`).
+- CORS restreint aux origines configurées (`WEB_ORIGIN`), méthodes dont PUT.
+- Limitation de débit globale (300 req/min/IP) et routes sensibles plus strictes (connexion,
+  démo, inscription, mot de passe oublié, confirmation d'e-mail).
+- Corps JSON limité à 1 Mo par défaut, 12 Mo pour l'import CSV, 25 Mo pour la restauration.
 - Limite de 200 opérations par lot de synchronisation.

@@ -8,6 +8,7 @@ import {
   ClipboardCheck,
   LayoutDashboard,
   LogOut,
+  MailWarning,
   MoreHorizontal,
   Package,
   Plus,
@@ -20,6 +21,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { authApi } from '@/lib/api/client';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { useT } from '@/lib/i18n';
 import { useSettings } from '@/lib/settings/SettingsContext';
@@ -51,6 +53,50 @@ const NAV_ITEMS: NavItem[] = [
   { href: '/sellers', label: 'Vendeurs', shortLabel: 'Vendeurs', icon: UserCog, ownerOnly: true },
   { href: '/settings', label: 'Paramètres', shortLabel: 'Réglages', icon: Settings, mobileMain: false },
 ];
+
+/** Rappel non bloquant : adresse e-mail à confirmer (quand le serveur peut envoyer des e-mails). */
+function EmailVerificationBanner({ email }: { email: string }) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [error, setError] = useState(false);
+
+  const onResend = async () => {
+    setBusy(true);
+    setError(false);
+    try {
+      const result = await authApi.resendVerification();
+      if (result.sent) setSent(true);
+      else setError(true);
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+      <span className="flex items-center gap-2">
+        <MailWarning className="h-4 w-4 shrink-0" />
+        {sent
+          ? t('E-mail de confirmation renvoyé à {email}. Ouvrez le lien pour valider votre adresse.', { email })
+          : t('Confirmez votre adresse e-mail : ouvrez le lien envoyé à {email}.', { email })}
+      </span>
+      {sent || error ? null : (
+        <button
+          type="button"
+          onClick={onResend}
+          disabled={busy}
+          className="font-semibold underline underline-offset-2 disabled:opacity-50"
+        >
+          {t('Renvoyer l’e-mail')}
+        </button>
+      )}
+      {error ? <span>{t('Envoi impossible pour le moment. Réessayez plus tard.')}</span> : null}
+    </div>
+  );
+}
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, ready, logout } = useAuth();
@@ -206,7 +252,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           <SyncBadge />
         </header>
 
-        <main className="mx-auto w-full max-w-6xl px-4 pb-24 pt-6 sm:px-6 lg:px-8 lg:pb-12 lg:pt-8">{children}</main>
+        <main className="mx-auto w-full max-w-6xl px-4 pb-24 pt-6 sm:px-6 lg:px-8 lg:pb-12 lg:pt-8">
+          {user.verificationEnabled && user.emailVerified === false ? <EmailVerificationBanner email={user.email} /> : null}
+          {children}
+        </main>
       </div>
 
       {/* Menu « Plus » (mobile) */}

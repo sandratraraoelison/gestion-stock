@@ -1,5 +1,5 @@
 import { SyncRequest } from '@gestion/shared';
-import { ApiError, getApiToken, syncApi } from '../api/client';
+import { ApiError, syncApi } from '../api/client';
 import { getMeta, META_LAST_SYNC, setMeta } from './db';
 import { subscribeLocalChange } from './events';
 import { applySyncResults, listOutbox, toOperation } from './repository';
@@ -99,7 +99,8 @@ class SyncEngine {
       this.queued = true;
       return;
     }
-    if (!window.navigator.onLine || !getApiToken()) return;
+    // La session est portée par le cookie httpOnly : rien à vérifier côté client.
+    if (!window.navigator.onLine) return;
 
     this.setState({ syncing: true, error: null });
     try {

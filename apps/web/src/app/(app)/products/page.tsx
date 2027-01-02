@@ -1,9 +1,10 @@
 'use client';
 
 import { useDeferredValue, useMemo, useState } from 'react';
-import { Package, Pencil, Plus, Search, SlidersHorizontal, Trash2, Upload } from 'lucide-react';
+import { Package, Pencil, Plus, Search, SlidersHorizontal, Tags, Trash2, Upload } from 'lucide-react';
 import { ProductDto } from '@gestion/shared';
 import { ImportProductsModal } from '@/components/products/ImportProductsModal';
+import { LabelPrintModal } from '@/components/products/LabelPrintModal';
 import { ProductFormModal } from '@/components/products/ProductFormModal';
 import { StockAdjustModal } from '@/components/products/StockAdjustModal';
 import { Badge, StockBadge } from '@/components/ui/Badge';
@@ -31,6 +32,7 @@ export default function ProductsPage() {
   const [editing, setEditing] = useState<ProductDto | null>(null);
   const [stockProduct, setStockProduct] = useState<ProductDto | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  const [labelsOpen, setLabelsOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const toast = useToast();
 
@@ -78,16 +80,21 @@ export default function ProductsPage() {
         title={t('Produits')}
         description={t('Catalogue, prix et niveaux de stock.')}
         action={
-          isOwner ? (
-            <>
-              <Button variant="outline" onClick={() => setImportOpen(true)}>
-                <Upload className="h-4 w-4" /> {t('Importer CSV')}
-              </Button>
-              <Button onClick={openCreate}>
-                <Plus className="h-4 w-4" /> {t('Nouveau produit')}
-              </Button>
-            </>
-          ) : undefined
+          <>
+            <Button variant="outline" onClick={() => setLabelsOpen(true)}>
+              <Tags className="h-4 w-4" /> {t('Étiquettes')}
+            </Button>
+            {isOwner ? (
+              <>
+                <Button variant="outline" onClick={() => setImportOpen(true)}>
+                  <Upload className="h-4 w-4" /> {t('Importer CSV')}
+                </Button>
+                <Button onClick={openCreate}>
+                  <Plus className="h-4 w-4" /> {t('Nouveau produit')}
+                </Button>
+              </>
+            ) : null}
+          </>
         }
       />
 
@@ -234,6 +241,7 @@ export default function ProductsPage() {
       <ProductFormModal open={formOpen} onClose={() => setFormOpen(false)} product={editing} />
       <StockAdjustModal open={Boolean(stockProduct)} onClose={() => setStockProduct(null)} product={stockProduct} />
       <ImportProductsModal open={importOpen} onClose={() => setImportOpen(false)} />
+      <LabelPrintModal open={labelsOpen} onClose={() => setLabelsOpen(false)} products={filtered} />
     </div>
   );
 }

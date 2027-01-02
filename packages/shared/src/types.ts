@@ -38,6 +38,10 @@ export interface UserDto {
   /** Points de vente accessibles (le principal d'abord). */
   shopIds?: string[];
   active?: boolean;
+  /** Adresse e-mail confirmée par un lien envoyé par e-mail. */
+  emailVerified?: boolean;
+  /** Vrai quand le serveur peut envoyer des e-mails (vérification possible). */
+  verificationEnabled?: boolean;
 }
 
 export interface AuthResponse {

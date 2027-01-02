@@ -30,6 +30,8 @@ par le commerçant.
 | **Comptes** | Page **Vendeurs** dans le menu (patron) : ajout d'un vendeur, désactivation, réinitialisation du mot de passe, affectation aux points de vente, et rappel des droits. Changement de mot de passe et mot de passe oublié. |
 | **Points de vente** | Un même compte patron gère plusieurs boutiques : création d'un point de vente et bascule en un clic (données séparées par boutique). |
 | **Import CSV** | Import de produits depuis un fichier CSV (nom, code, catégorie, unité, prix, prix d'achat, stock, seuil), modèle téléchargeable, codes existants ignorés. |
+| **Codes-barres** | Scan d'un code-barres à la caisse avec la caméra de l'appareil, et impression d'étiquettes produit (nom, prix, code-barres Code 128) en planche A4. |
+| **Confidentialité et sécurité** | Politique de confidentialité complète, session dans un cookie httpOnly, révocation des sessions au changement de mot de passe, confirmation de l'adresse e-mail. |
 | **Sauvegarde** | Export complet de la boutique en JSON et restauration (remplace les données de la boutique courante). |
 | **Audit** | Journal d'audit : qui a changé un prix ou un stock, qui a vendu, annulé, reçu un achat, et quand ; filtres par action, recherche et dates. |
 | **Installation** | Bouton « Installer l'application » (fenêtre native du navigateur) et aide pas-à-pas pour ordinateur et téléphone. |

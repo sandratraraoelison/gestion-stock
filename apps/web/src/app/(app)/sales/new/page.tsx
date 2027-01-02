@@ -2,10 +2,11 @@
 
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { CheckCircle2, Minus, Plus, Search, ShoppingCart, Trash2, WifiOff } from 'lucide-react';
+import { CheckCircle2, Minus, Plus, ScanLine, Search, ShoppingCart, Trash2, WifiOff } from 'lucide-react';
 import { CustomerDto, PaymentMethod, ProductDto } from '@gestion/shared';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
+import { BarcodeScannerModal } from '@/components/products/BarcodeScannerModal';
 import { Card, PageHeader } from '@/components/ui/Card';
 import { Alert, LoadingBlock } from '@/components/ui/EmptyState';
 import { useToast } from '@/components/ui/Toast';
@@ -56,6 +57,7 @@ export default function NewSalePage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lastSale, setLastSale] = useState<LastSale | null>(null);
+  const [scanOpen, setScanOpen] = useState(false);
 
   const total = cartTotal(lines);
   const count = cartItemCount(lines);
@@ -94,6 +96,26 @@ export default function NewSalePage() {
         stockQty: product.stockQty,
       }),
     );
+  };
+
+  /** Code lu au scanner : retrouve le produit par son code, puis l'ajoute au panier. */
+  const onScan = (raw: string) => {
+    setScanOpen(false);
+    const code = raw.trim().toLowerCase();
+    const list = products ?? [];
+    const product =
+      list.find((item) => item.sku.toLowerCase() === code) ??
+      list.find((item) => item.sku.toLowerCase().includes(code) || item.name.toLowerCase().includes(code));
+    if (!product) {
+      toast.error(t('Aucun produit ne correspond au code {code}.', { code: raw.trim() }));
+      return;
+    }
+    if (product.stockQty <= 0) {
+      toast.error(t('{name} est en rupture de stock.', { name: product.name }));
+      return;
+    }
+    addProduct(product);
+    toast.success(t('{name} ajouté au panier.', { name: product.name }));
   };
 
   const changeQuantity = (productId: string, quantity: number) => {
@@ -206,6 +228,9 @@ export default function NewSalePage() {
                 aria-label={t('Rechercher un produit')}
               />
             </div>
+            <Button variant="outline" onClick={() => setScanOpen(true)}>
+              <ScanLine className="h-4 w-4" /> {t('Scanner')}
+            </Button>
             <PageSizeSelect value={pager.pageSize} onChange={pager.setPageSize} total={pager.total} />
           </div>
 
@@ -436,6 +461,8 @@ export default function NewSalePage() {
           </div>
         </Card>
       </div>
+
+      <BarcodeScannerModal open={scanOpen} onClose={() => setScanOpen(false)} onDetected={onScan} />
     </div>
   );
 }

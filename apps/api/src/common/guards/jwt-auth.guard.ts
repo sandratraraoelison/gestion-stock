@@ -1,6 +1,7 @@
 import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
+import { SESSION_COOKIE, readCookie } from '../../auth/session-cookie';
 import { AuthUser, JwtPayload } from '../auth.types';
 import { IS_PUBLIC_KEY } from '../decorators';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -20,9 +21,16 @@ export class JwtAuthGuard implements CanActivate {
     ]);
     if (isPublic) return true;
 
-    const request = context.switchToHttp().getRequest<{ headers: Record<string, string | undefined>; user?: AuthUser }>();
+    const request = context.switchToHttp().getRequest<{
+      headers: Record<string, string | undefined>;
+      user?: AuthUser;
+    }>();
+    // Jeton dans l'en-tête (repli pour les navigateurs qui bloquent le cookie)
+    // ou dans le cookie de session httpOnly (cas normal).
     const header = request.headers.authorization;
-    const token = header?.startsWith('Bearer ') ? header.slice(7).trim() : undefined;
+    const token =
+      (header?.startsWith('Bearer ') ? header.slice(7).trim() : undefined) ||
+      readCookie(request.headers.cookie, SESSION_COOKIE);
     if (!token) throw new UnauthorizedException('Jeton d’authentification manquant.');
 
     let payload: JwtPayload;
@@ -32,13 +40,14 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException('Session expirée ou invalide.');
     }
 
-    // Un compte désactivé perd immédiatement l'accès, même avec un jeton valide.
+    // Un compte désactivé ou dont le mot de passe a changé perd immédiatement l'accès,
+    // même avec un jeton encore valide.
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
-      select: { id: true, shopId: true, role: true, name: true, active: true },
+      select: { id: true, shopId: true, role: true, name: true, active: true, tokenVersion: true },
     });
-    if (!user || !user.active) {
-      throw new UnauthorizedException('Compte désactivé ou session invalide.');
+    if (!user || !user.active || (payload.tv ?? 0) !== user.tokenVersion) {
+      throw new UnauthorizedException('Compte désactivé ou session expirée.');
     }
 
     // Le jeton porte le point de vente actif : il doit être accessible par l'utilisateur.

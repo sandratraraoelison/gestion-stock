@@ -68,11 +68,15 @@ model User {
   passwordHash      String
   role              Role              @default(SELLER)
   active            Boolean           @default(true)
+  /// Incrémenté pour révoquer tous les jetons existants (mot de passe, désactivation).
+  tokenVersion      Int               @default(0)
+  emailVerifiedAt   DateTime?
   createdAt         DateTime          @default(now())
   sales             Sale[]
   returns           SaleReturn[]
   inventorySessions InventorySession[]
   passwordResets    PasswordReset[]
+  emailVerifications EmailVerification[]
   shops             UserShop[]
 
   @@index([shopId])
@@ -109,6 +113,19 @@ model AuditLog {
 }
 
 model PasswordReset {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+// Lien de confirmation de l'adresse e-mail envoyé à l'inscription.
+model EmailVerification {
   id        String    @id @default(uuid())
   userId    String
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)

@@ -66,6 +66,8 @@ const FEATURES: { group: string; items: string[] }[] = [
       'Recherche, tri et pagination des listes',
       'Inventaire physique avec comptage et écarts appliqués',
       'Valorisation du stock au prix d’achat',
+      'Scan de codes-barres à la caisse avec la caméra',
+      'Impression d’étiquettes produit avec code-barres',
     ],
   },
   {
@@ -112,6 +114,7 @@ const FEATURES: { group: string; items: string[] }[] = [
       'Journal d’audit : qui a changé un prix ou un stock, et quand',
       'Plusieurs points de vente sur un même compte',
       'Installation sur ordinateur et téléphone avec aide pas-à-pas',
+      'Politique de confidentialité et sécurité des sessions',
     ],
   },
 ];
@@ -481,6 +484,10 @@ export default function SettingsPage() {
 
         <p className="pb-2 text-center text-xs text-slate-400">
           {t('© {year} {name}. Tous droits réservés.', { year: new Date().getFullYear(), name: COPYRIGHT_HOLDER })}
+          {' · '}
+          <Link href="/confidentialite" className="font-medium hover:text-brand-700 hover:underline">
+            {t('Politique de confidentialité')}
+          </Link>
         </p>
       </div>
     </div>

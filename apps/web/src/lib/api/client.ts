@@ -42,23 +42,40 @@ export function getApiToken(): string | null {
   return currentToken;
 }
 
-export function loadStoredAuth(): AuthResponse | null {
+/**
+ * Profil utilisateur gardé sur l'appareil (pour l'affichage hors ligne).
+ * Le jeton n'est plus écrit dans le navigateur : la session vit dans un cookie
+ * httpOnly posé par l'API, illisible par le JavaScript de la page.
+ */
+export function loadStoredUser(): UserDto | null {
   if (typeof window === 'undefined') return null;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as AuthResponse;
-    if (!parsed?.token || !parsed?.user) return null;
-    return parsed;
+    const parsed = JSON.parse(raw) as { user?: UserDto; token?: string };
+    if (!parsed?.user) return null;
+    // Ancien format : le jeton est retiré du stockage local.
+    if (parsed.token) window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ user: parsed.user }));
+    return parsed.user;
   } catch {
     return null;
   }
 }
 
-export function storeAuth(auth: AuthResponse): void {
+/** Garde le profil utilisateur sur l'appareil, sans toucher au jeton en mémoire. */
+export function storeUser(user: UserDto): void {
   if (typeof window === 'undefined') return;
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(auth));
-  setApiToken(auth.token);
+  window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ user }));
+}
+
+/**
+ * Enregistre la session : profil en stockage local, jeton en mémoire seulement.
+ * Le jeton sert de repli (en-tête Authorization) pour les navigateurs qui
+ * bloquent le cookie de session entre deux domaines.
+ */
+export function storeAuth(auth: AuthResponse): void {
+  storeUser(auth.user);
+  setApiToken(auth.token ?? null);
 }
 
 export function clearStoredAuth(): void {
@@ -93,6 +110,8 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
       body: body !== undefined ? JSON.stringify(body) : undefined,
       signal: controller.signal,
       cache: 'no-store',
+      // Envoie le cookie de session httpOnly posé par l'API.
+      credentials: 'include',
     });
   } catch {
     if (signal?.aborted) throw new ApiError(0, 'aborted', 'Requête annulée.');
@@ -178,8 +197,19 @@ export const authApi = {
     apiFetch<{ emailConfigured: boolean }>('/auth/forgot-password', { method: 'POST', auth: false, body: { email } }),
   resetPassword: (token: string, password: string) =>
     apiFetch<{ ok: true }>('/auth/reset-password', { method: 'POST', auth: false, body: { token, password } }),
-  changePassword: (currentPassword: string, newPassword: string) =>
-    apiFetch<{ ok: true }>('/auth/change-password', { method: 'POST', body: { currentPassword, newPassword } }),
+  logout: () => apiFetch<{ ok: true }>('/auth/logout', { method: 'POST', auth: false }),
+  verifyEmail: (token: string) =>
+    apiFetch<{ ok: true }>('/auth/verify-email', { method: 'POST', auth: false, body: { token } }),
+  resendVerification: () => apiFetch<{ sent: boolean }>('/auth/resend-verification', { method: 'POST' }),
+  changePassword: async (currentPassword: string, newPassword: string) => {
+    const auth = await apiFetch<AuthResponse>('/auth/change-password', {
+      method: 'POST',
+      body: { currentPassword, newPassword },
+    });
+    // Toutes les autres sessions sont révoquées : on garde la nouvelle session renvoyée.
+    storeAuth(auth);
+    return { ok: true as const };
+  },
   users: () => apiFetch<UserDto[]>('/auth/users'),
   createSeller: (input: { name: string; email: string; password: string }) =>
     apiFetch<UserDto>('/auth/users', { method: 'POST', body: input }),
@@ -296,7 +326,7 @@ export async function downloadFile(path: string, filename: string, fallbackError
   if (currentToken) headers.Authorization = `Bearer ${currentToken}`;
   let response: Response;
   try {
-    response = await fetch(`${API_URL}${path}`, { headers, cache: 'no-store' });
+    response = await fetch(`${API_URL}${path}`, { headers, cache: 'no-store', credentials: 'include' });
   } catch {
     throw new ApiError(0, 'network_error', 'Impossible de joindre le serveur. Réessayez dans quelques secondes.');
   }

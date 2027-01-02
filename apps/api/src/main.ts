@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
+import express from 'express';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
 
@@ -34,13 +35,9 @@ function isOriginAllowed(origin: string, allowed: string[], suffixes: string[]):
 
 async function bootstrap(): Promise<void> {
   assertProductionConfig();
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // Analyse JSON gérée manuellement ci-dessous : limite large seulement pour les gros envois.
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { bodyParser: false });
 
-  // Les sauvegardes JSON et les imports CSV peuvent dépasser la limite par défaut (100 ko).
-  app.useBodyParser('json', { limit: '25mb' });
-
-  // Derrière un proxy (Render, reverse proxy), req.ip doit refléter le client
-  // pour que la limitation de débit s'applique par adresse.
   app.set('trust proxy', 1);
   app.use(
     helmet({
@@ -58,6 +55,12 @@ async function bootstrap(): Promise<void> {
     }),
   );
 
+  // Limite par défaut : 1 Mo. Seules la restauration de sauvegarde et l'import CSV
+  // acceptent un corps plus gros (fichiers de 10 à 25 Mo).
+  app.use('/api/backup', express.json({ limit: '25mb' }));
+  app.use('/api/products/import', express.json({ limit: '12mb' }));
+  app.use(express.json({ limit: '1mb' }));
+
   const entries = (process.env.WEB_ORIGIN ?? 'http://localhost:3000')
     .split(',')
     .map((origin) => origin.trim().replace(/\/+$/, ''))
@@ -73,8 +76,10 @@ async function bootstrap(): Promise<void> {
       }
       callback(null, false);
     },
-    methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
+    // Nécessaire pour le cookie de session (httpOnly) envoyé d'un domaine à l'autre.
+    credentials: true,
   });
 
   const port = Number(process.env.PORT ?? 4000);

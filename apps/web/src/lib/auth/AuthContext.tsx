@@ -6,8 +6,7 @@ import { AuthResponse, UserDto } from '@gestion/shared';
 import {
   authApi,
   clearStoredAuth,
-  loadStoredAuth,
-  setApiToken,
+  loadStoredUser,
   storeAuth,
 } from '../api/client';
 import { resetLocalDatabase } from '../offline/db';
@@ -43,7 +42,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const applySession = useCallback(
     async (auth: AuthResponse) => {
       storeAuth(auth);
-      setApiToken(auth.token);
       setUser(auth.user);
       // Nouveau compte ou nouvelle connexion : on repart d'une base locale
       // propre, puis on télécharge l'état complet du serveur.
@@ -56,11 +54,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     syncEngine.init();
-    const stored = loadStoredAuth();
-    if (stored) {
-      setApiToken(stored.token);
-      setUser(stored.user);
-    }
+    // Seul le profil est relu : la session elle-même est dans le cookie httpOnly.
+    const stored = loadStoredUser();
+    if (stored) setUser(stored);
     setReady(true);
 
     const onUnauthorized = () => {
@@ -107,6 +103,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [applySession]);
 
   const logout = useCallback(() => {
+    // Efface le cookie de session côté serveur, puis les données locales.
+    void authApi.logout().catch(() => undefined);
     clearStoredAuth();
     setUser(null);
     void resetLocalDatabase().catch(() => undefined);
@@ -119,7 +117,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         const auth = await authApi.switchShop(shopId);
         storeAuth(auth);
-        setApiToken(auth.token);
         setUser(auth.user);
         await resetLocalDatabase();
         await syncEngine.sync({ full: true });

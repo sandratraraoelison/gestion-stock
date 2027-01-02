@@ -71,6 +71,12 @@ export class ResetPasswordDto {
   password: string;
 }
 
+export class VerifyEmailDto {
+  @IsString()
+  @IsNotEmpty({ message: 'Jeton manquant.' })
+  token: string;
+}
+
 export class ResetUserPasswordDto {
   @IsString()
   @MinLength(6, { message: 'Le mot de passe doit contenir au moins 6 caractères.' })
