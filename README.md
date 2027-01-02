@@ -27,7 +27,7 @@ par le commerçant.
 | **Achats et fournisseurs** | Fiches fournisseurs, bons de réception `A-00001` (entrée en stock, prix d'achat mis à jour), dettes fournisseurs et paiements partiels. |
 | **Inventaire** | Session de comptage du stock réel, écarts calculés puis appliqués au stock à la clôture. |
 | **Rapports** | Chiffre d'affaires, bénéfice, marge et retours par période, valorisation du stock, export CSV des ventes. |
-| **Comptes** | Changement de mot de passe, mot de passe oublié, vendeurs désactivables avec mot de passe réinitialisable par le patron. |
+| **Comptes** | Page **Vendeurs** dans le menu (patron) : ajout d'un vendeur, désactivation, réinitialisation du mot de passe, et rappel des droits. Changement de mot de passe et mot de passe oublié. |
 | **Points de vente** | Un même compte patron gère plusieurs boutiques : création d'un point de vente et bascule en un clic (données séparées par boutique). |
 | **Import CSV** | Import de produits depuis un fichier CSV (nom, code, catégorie, unité, prix, prix d'achat, stock, seuil), modèle téléchargeable, codes existants ignorés. |
 | **Sauvegarde** | Export complet de la boutique en JSON et restauration (remplace les données de la boutique courante). |

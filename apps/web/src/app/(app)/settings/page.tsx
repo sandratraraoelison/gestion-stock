@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { Bell, Check, Globe, ListChecks, Mail, Moon, Palette, Percent, Phone, RotateCcw, Save, Store, Sun } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowRight, Bell, Check, Database, Globe, ListChecks, Mail, Moon, Palette, Percent, Phone, RotateCcw, Save, SlidersHorizontal, Store, Sun, UserCog } from 'lucide-react';
 import { CONTACT_EMAIL, CONTACT_PHONE_DISPLAY, CONTACT_PHONE_LINK, COPYRIGHT_HOLDER } from '@/lib/contact';
 import { notificationPermission, requestNotificationPermission } from '@/lib/notifications';
 import { vatFromGross } from '@/lib/domain/vat';
@@ -10,7 +11,7 @@ import { CURRENCIES, CURRENCY_CODES } from '@/lib/currency';
 import { formatAr } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { Language, Theme, useSettings } from '@/lib/settings/SettingsContext';
-import { AccountSecurityCard, SellersCard, ShopLegalCard } from '@/components/settings/AccountSettingsCards';
+import { AccountSecurityCard, ShopLegalCard } from '@/components/settings/AccountSettingsCards';
 import { BackupCard, InstallAppCard, ShopPointsCard } from '@/components/settings/OperationsCards';
 import { Button } from '@/components/ui/Button';
 import { Card, PageHeader, SectionHeader } from '@/components/ui/Card';
@@ -25,6 +26,14 @@ const LANGUAGES: { value: Language; label: string }[] = [
 const THEMES: { value: Theme; label: string; icon: typeof Sun }[] = [
   { value: 'light', label: 'Clair', icon: Sun },
   { value: 'dark', label: 'Sombre', icon: Moon },
+];
+
+type SettingsTab = 'general' | 'accounts' | 'data';
+
+const TABS: { value: SettingsTab; label: string; icon: typeof Sun }[] = [
+  { value: 'general', label: 'Général', icon: SlidersHorizontal },
+  { value: 'accounts', label: 'Comptes', icon: UserCog },
+  { value: 'data', label: 'Données et aide', icon: Database },
 ];
 
 const FEATURES: { group: string; items: string[] }[] = [
@@ -114,6 +123,7 @@ export default function SettingsPage() {
   const t = useT();
   const [threshold, setThreshold] = useState(String(settings.lowStockThreshold));
   const [vatRateInput, setVatRateInput] = useState(String(settings.vatRate));
+  const [tab, setTab] = useState<SettingsTab>('general');
   const notificationsUnsupported = notificationPermission() === 'unsupported';
 
   const save = (patch: Parameters<typeof updateSettings>[0]) => {
@@ -148,7 +158,31 @@ export default function SettingsPage() {
     <div>
       <PageHeader title={t('Paramètres')} description={t('Personnalisez Duka pour votre boutique.')} />
 
+      <div className="mb-5 grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1" role="tablist" aria-label={t('Sections des paramètres')}>
+        {TABS.map((item) => {
+          const Icon = item.icon;
+          const active = tab === item.value;
+          return (
+            <button
+              key={item.value}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setTab(item.value)}
+              className={`flex items-center justify-center gap-2 rounded-lg px-2 py-2 text-xs font-medium transition-colors sm:text-sm ${
+                active ? 'bg-white text-brand-800 shadow-sm' : 'text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              <Icon className="h-4 w-4 shrink-0" />
+              <span className="truncate">{t(item.label)}</span>
+            </button>
+          );
+        })}
+      </div>
+
       <div className="space-y-5">
+        {tab === 'general' ? (
+          <>
         <Card>
           <SectionHeader title={t('Apparence')} description={t('Choisissez le thème et la langue de l’interface.')} />
           <div className="grid gap-5 sm:grid-cols-2">
@@ -338,10 +372,33 @@ export default function SettingsPage() {
           ) : null}
         </Card>
 
-        <ShopLegalCard />
+          </>
+        ) : null}
+
+        {tab === 'accounts' ? (
+          <>
+            <ShopLegalCard />
+            <AccountSecurityCard />
+            <Card>
+              <SectionHeader
+                title={t('Vendeurs et accès')}
+                description={t('Ajoutez des vendeurs, désactivez un compte ou réinitialisez un mot de passe. Les vendeurs ont accès à la caisse, aux ventes, aux clients et au catalogue en lecture seule.')}
+                action={
+                  <Link
+                    href="/sellers"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                  >
+                    <UserCog className="h-4 w-4" /> {t('Gérer les vendeurs')} <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                }
+              />
+            </Card>
+          </>
+        ) : null}
+
+        {tab === 'data' ? (
+          <>
         <ShopPointsCard />
-        <SellersCard />
-        <AccountSecurityCard />
         <BackupCard />
         <InstallAppCard />
 
@@ -402,18 +459,25 @@ export default function SettingsPage() {
           </p>
         </Card>
 
-        <Card>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="flex items-center gap-2 text-sm font-medium text-slate-700">
-                <Save className="h-4 w-4 text-slate-400" /> {t('Les préférences sont enregistrées sur cet appareil.')}
-              </p>
-            </div>
-            <Button variant="outline" onClick={onReset}>
-              <RotateCcw className="h-4 w-4" /> {t('Réinitialiser les paramètres')}
-            </Button>
-          </div>
-        </Card>
+          </>
+        ) : null}
+
+        {tab === 'general' ? (
+          <>
+            <Card>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="flex items-center gap-2 text-sm font-medium text-slate-700">
+                    <Save className="h-4 w-4 text-slate-400" /> {t('Les préférences sont enregistrées sur cet appareil.')}
+                  </p>
+                </div>
+                <Button variant="outline" onClick={onReset}>
+                  <RotateCcw className="h-4 w-4" /> {t('Réinitialiser les paramètres')}
+                </Button>
+              </div>
+            </Card>
+          </>
+        ) : null}
 
         <p className="pb-2 text-center text-xs text-slate-400">
           {t('© {year} {name}. Tous droits réservés.', { year: new Date().getFullYear(), name: COPYRIGHT_HOLDER })}

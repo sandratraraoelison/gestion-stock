@@ -16,6 +16,7 @@ import {
   Settings,
   ShoppingCart,
   Truck,
+  UserCog,
   Users,
   X,
 } from 'lucide-react';
@@ -47,6 +48,7 @@ const NAV_ITEMS: NavItem[] = [
   { href: '/inventory', label: 'Inventaire', shortLabel: 'Inventaire', icon: ClipboardCheck, ownerOnly: true },
   { href: '/reports', label: 'Rapports', shortLabel: 'Rapports', icon: BarChart3, ownerOnly: true },
   { href: '/audit', label: 'Journal d’audit', shortLabel: 'Audit', icon: ScrollText, ownerOnly: true },
+  { href: '/sellers', label: 'Vendeurs', shortLabel: 'Vendeurs', icon: UserCog, ownerOnly: true },
   { href: '/settings', label: 'Paramètres', shortLabel: 'Réglages', icon: Settings, mobileMain: false },
 ];
 
