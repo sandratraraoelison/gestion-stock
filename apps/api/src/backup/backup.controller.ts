@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Body, Controller, Get, Injectable, Module, Post, Res } from '@nestjs/common';
 import type { Response } from 'express';
-import { AuditService } from '../audit/audit.service';
+import { AuditModule, AuditService } from '../audit/audit.service';
 import { AuthUser } from '../common/auth.types';
 import { CurrentUser, Roles } from '../common/decorators';
 import { DomainError } from '../common/errors';
@@ -465,6 +465,7 @@ export class BackupController {
 }
 
 @Module({
+  imports: [AuditModule],
   controllers: [BackupController],
   providers: [BackupService],
 })

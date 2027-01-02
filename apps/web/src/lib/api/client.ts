@@ -118,14 +118,53 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
 
   if (!response.ok) {
     const payload = (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
-    const message = typeof payload.message === 'string' ? payload.message : Array.isArray(payload.message) ? payload.message.join(' ') : 'Une erreur est survenue.';
+    const raw = payload.message;
+    const rawText = typeof raw === 'string' ? raw : Array.isArray(raw) ? raw.filter((item) => typeof item === 'string').join(' ') : '';
+    const message = cleanErrorMessage(response.status, rawText);
     const code = typeof payload.code === 'string' ? payload.code : `http_${response.status}`;
     if (response.status === 401 && auth && typeof window !== 'undefined') {
       window.dispatchEvent(new Event('duka:unauthorized'));
     }
     throw new ApiError(response.status, code, message, payload);
   }
+  // Réponse 200 sans JSON (page d'erreur d'un intermédiaire, service worker…) : message clair.
+  if (text && data === null) {
+    throw new ApiError(response.status, 'invalid_response', 'Réponse illisible du serveur. Réessayez dans un instant.');
+  }
   return data as T;
+}
+
+/** Message d'erreur lisible : jamais de message technique brut (HTML, « Internal server error »…). */
+export function cleanErrorMessage(status: number, raw: string): string {
+  const message = raw.trim();
+  if (
+    message &&
+    !/^(internal server error|bad gateway|service unavailable|gateway timeout|not found|forbidden|unauthorized)$/i.test(message) &&
+    message.length <= 300 &&
+    !message.startsWith('<!')
+  ) {
+    return message;
+  }
+  if (status === 0) return 'Serveur injoignable. Vérifiez votre connexion puis réessayez.';
+  if (status === 400) return 'Les informations envoyées sont incorrectes. Vérifiez les champs puis réessayez.';
+  if (status === 401) return 'Session expirée ou identifiants incorrects. Reconnectez-vous.';
+  if (status === 403) return 'Vous n’avez pas le droit de faire cette action.';
+  if (status === 404) return 'Élément introuvable. Il a peut-être été supprimé.';
+  if (status === 409) return 'Conflit : les données ont changé entre-temps. Rechargez la page puis réessayez.';
+  if (status === 413) return 'Fichier trop volumineux pour le serveur.';
+  if (status === 429) return 'Trop de tentatives. Patientez un instant puis réessayez.';
+  if (status === 502 || status === 503 || status === 504) {
+    return 'Le serveur est momentanément indisponible. Vos données restent sur cet appareil : réessayez dans quelques secondes.';
+  }
+  if (status >= 500) return `Le serveur a rencontré un problème (erreur ${status}). Réessayez dans un instant.`;
+  return `Une erreur est survenue (erreur ${status}). Réessayez.`;
+}
+
+/** Texte d'erreur prêt à afficher, quel que soit l'objet reçu. */
+export function errorMessage(error: unknown, fallback = 'Une erreur est survenue.'): string {
+  if (error instanceof ApiError) return cleanErrorMessage(error.status, error.message);
+  if (error instanceof Error && error.message) return cleanErrorMessage(500, error.message);
+  return fallback;
 }
 
 export const authApi = {
@@ -260,7 +299,14 @@ export async function downloadFile(path: string, filename: string, fallbackError
     throw new ApiError(0, 'network_error', 'Impossible de joindre le serveur. Réessayez dans quelques secondes.');
   }
   if (!response.ok) {
-    throw new ApiError(response.status, 'download_error', fallbackError);
+    let detail = '';
+    try {
+      const parsed = JSON.parse(await response.text()) as { message?: unknown };
+      detail = typeof parsed.message === 'string' ? parsed.message : Array.isArray(parsed.message) ? parsed.message.join(' ') : '';
+    } catch {
+      detail = '';
+    }
+    throw new ApiError(response.status, 'download_error', detail ? cleanErrorMessage(response.status, detail) : fallbackError);
   }
   const blob = await response.blob();
   const url = URL.createObjectURL(blob);
