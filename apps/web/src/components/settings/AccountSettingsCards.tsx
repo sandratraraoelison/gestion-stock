@@ -1,8 +1,8 @@
 'use client';
 
 import { FormEvent, useCallback, useEffect, useState } from 'react';
-import { Building2, KeyRound, UserCog, UserPlus } from 'lucide-react';
-import { ShopDto, UserDto } from '@gestion/shared';
+import { Building2, KeyRound, Store, UserCog, UserPlus } from 'lucide-react';
+import { ShopDto, ShopPointDto, UserDto } from '@gestion/shared';
 import { authApi, shopApi } from '@/lib/api/client';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { useT } from '@/lib/i18n';
@@ -198,9 +198,15 @@ export function SellersCard() {
   const { user } = useAuth();
   const isOwner = user?.role === 'OWNER';
   const [users, setUsers] = useState<UserDto[]>([]);
+  const [points, setPoints] = useState<ShopPointDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+
+  const [shopsUser, setShopsUser] = useState<UserDto | null>(null);
+  const [shopSel, setShopSel] = useState<string[]>([]);
+  const [shopsError, setShopsError] = useState<string | null>(null);
+  const [shopsSaving, setShopsSaving] = useState(false);
 
   const [addOpen, setAddOpen] = useState(false);
   const [addName, setAddName] = useState('');
@@ -221,7 +227,12 @@ export function SellersCard() {
     }
     setError(null);
     try {
-      setUsers(await authApi.users());
+      const [usersData, pointsData] = await Promise.all([
+        authApi.users(),
+        authApi.points().catch(() => [] as ShopPointDto[]),
+      ]);
+      setUsers(usersData);
+      setPoints(pointsData);
     } catch (err) {
       setError(err instanceof Error ? err.message : t('Impossible de charger les vendeurs.'));
     } finally {
@@ -285,6 +296,32 @@ export function SellersCard() {
     }
   };
 
+  const openShops = (seller: UserDto) => {
+    setShopsUser(seller);
+    setShopSel(seller.shopIds ?? (seller.shopId ? [seller.shopId] : []));
+    setShopsError(null);
+  };
+
+  const toggleShop = (shopId: string) => {
+    setShopSel((current) => (current.includes(shopId) ? current.filter((id) => id !== shopId) : [...current, shopId]));
+  };
+
+  const onSaveShops = async () => {
+    if (!shopsUser) return;
+    setShopsError(null);
+    setShopsSaving(true);
+    try {
+      const updated = await authApi.setUserShops(shopsUser.id, shopSel);
+      setUsers((current) => current.map((item) => (item.id === shopsUser.id ? updated : item)));
+      toast.success(t('Points de vente du vendeur enregistrés.'));
+      setShopsUser(null);
+    } catch (err) {
+      setShopsError(err instanceof Error ? err.message : t('Enregistrement impossible.'));
+    } finally {
+      setShopsSaving(false);
+    }
+  };
+
   return (
     <Card>
       <SectionHeader
@@ -318,9 +355,24 @@ export function SellersCard() {
                     {isSelf ? <span className="text-xs font-normal text-slate-400">({t('Vous')})</span> : null}
                   </p>
                   <p className="mt-0.5 text-xs text-slate-500">{account.email}</p>
+                  {account.role !== 'OWNER' && (account.shopIds?.length ?? 0) > 0 ? (
+                    <p className="mt-1 text-xs text-slate-500">
+                      {t('Points de vente : {list}', {
+                        list: account.shopIds!
+                          .map((id) => points.find((point) => point.id === id)?.name)
+                          .filter(Boolean)
+                          .join(', '),
+                      })}
+                    </p>
+                  ) : null}
                 </div>
                 {!isSelf && account.role !== 'OWNER' ? (
                   <div className="flex flex-wrap gap-2">
+                    {points.length > 1 ? (
+                      <Button variant="outline" size="sm" onClick={() => openShops(account)}>
+                        <Store className="h-3.5 w-3.5" /> {t('Points de vente')}
+                      </Button>
+                    ) : null}
                     <Button
                       variant="outline"
                       size="sm"
@@ -370,6 +422,52 @@ export function SellersCard() {
           </Button>
           <Button type="submit" form="add-seller-form" loading={addSaving}>
             {t('Créer le vendeur')}
+          </Button>
+        </div>
+      </Modal>
+
+      <Modal
+        open={Boolean(shopsUser)}
+        onClose={() => setShopsUser(null)}
+        title={t('Points de vente du vendeur')}
+        description={shopsUser ? `${shopsUser.name} · ${shopsUser.email}` : undefined}
+      >
+        <div className="space-y-3">
+          <p className="text-sm text-slate-600">
+            {t('Cochez les points de vente que ce vendeur peut utiliser. Le point principal reste toujours accessible.')}
+          </p>
+          <ul className="space-y-2">
+            {points.map((point) => {
+              const home = point.isHome;
+              const checked = home || shopSel.includes(point.id);
+              return (
+                <li key={point.id}>
+                  <label className={`flex items-center gap-3 rounded-xl border px-3 py-2.5 text-sm ${checked ? 'border-brand-200 bg-brand-50' : 'border-slate-200'}`}>
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      disabled={home}
+                      onChange={() => toggleShop(point.id)}
+                      className="h-4 w-4 rounded border-slate-300 text-brand-600"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="font-medium text-slate-800">{point.name}</span>
+                      {point.isHome ? <span className="ml-2 text-xs text-slate-500">({t('Principal')})</span> : null}
+                      {point.address ? <span className="block text-xs text-slate-500">{point.address}</span> : null}
+                    </span>
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+          {shopsError ? <Alert tone="error">{shopsError}</Alert> : null}
+        </div>
+        <div className="mt-5 flex justify-end gap-2">
+          <Button variant="outline" onClick={() => setShopsUser(null)} disabled={shopsSaving}>
+            {t('Annuler')}
+          </Button>
+          <Button onClick={onSaveShops} loading={shopsSaving}>
+            {t('Enregistrer')}
           </Button>
         </div>
       </Modal>

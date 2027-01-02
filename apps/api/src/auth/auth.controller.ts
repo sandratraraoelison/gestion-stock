@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Put } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { AuthResponse, ShopPointDto, UserDto } from '@gestion/shared';
 import { AuthUser } from '../common/auth.types';
@@ -13,6 +13,7 @@ import {
   RegisterDto,
   ResetPasswordDto,
   ResetUserPasswordDto,
+  SetUserShopsDto,
   SwitchShopDto,
   UpdateUserActiveDto,
 } from './dto';
@@ -91,13 +92,13 @@ export class AuthController {
   @Roles('OWNER')
   @Get('users')
   listUsers(@CurrentUser() user: AuthUser): Promise<UserDto[]> {
-    return this.auth.listUsers(user.shopId);
+    return this.auth.listUsers(user.userId);
   }
 
   @Roles('OWNER')
   @Post('users')
   createSeller(@CurrentUser() user: AuthUser, @Body() dto: CreateSellerDto): Promise<UserDto> {
-    return this.auth.createSeller(user.shopId, dto);
+    return this.auth.createSeller(user.userId, dto);
   }
 
   @Roles('OWNER')
@@ -107,7 +108,17 @@ export class AuthController {
     @Param('id') id: string,
     @Body() dto: UpdateUserActiveDto,
   ): Promise<UserDto> {
-    return this.auth.setUserActive(user.shopId, user.userId, id, dto.active);
+    return this.auth.setUserActive(user.userId, id, dto.active);
+  }
+
+  @Roles('OWNER')
+  @Put('users/:id/shops')
+  setUserShops(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Body() dto: SetUserShopsDto,
+  ): Promise<UserDto> {
+    return this.auth.setUserShops(user.userId, id, dto.shopIds);
   }
 
   @Roles('OWNER')
@@ -117,6 +128,6 @@ export class AuthController {
     @Param('id') id: string,
     @Body() dto: ResetUserPasswordDto,
   ): Promise<UserDto> {
-    return this.auth.resetUserPassword(user.shopId, id, dto.password);
+    return this.auth.resetUserPassword(user.userId, id, dto.password);
   }
 }

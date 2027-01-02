@@ -13,6 +13,7 @@ import { CreateSellerDto, LoginDto, RegisterDto } from './dto';
 type UserWithShop = Pick<User, 'id' | 'shopId' | 'role' | 'name' | 'email'> & {
   active?: boolean;
   shop: Pick<Shop, 'name'>;
+  shops?: { shopId: string }[];
 };
 
 const RESET_TTL_MS = 30 * 60 * 1000;
@@ -33,9 +34,13 @@ export class AuthService {
   ) {}
 
   private toUserDto(
-    user: Pick<User, 'id' | 'name' | 'email' | 'role' | 'shopId'> & { active?: boolean },
+    user: Pick<User, 'id' | 'name' | 'email' | 'role' | 'shopId'> & {
+      active?: boolean;
+      shops?: { shopId: string }[];
+    },
     shopName: string,
   ): UserDto {
+    const extra = (user.shops ?? []).map((link) => link.shopId).filter((id) => id !== user.shopId);
     return {
       id: user.id,
       name: user.name,
@@ -43,8 +48,17 @@ export class AuthService {
       role: user.role,
       shopName,
       shopId: user.shopId,
+      shopIds: [user.shopId, ...extra],
       active: user.active ?? true,
     };
+  }
+
+  /** Boutique principale du compte : sert de référence pour gérer les vendeurs. */
+  private async homeShopId(actorId: string): Promise<string> {
+    const actor = await this.prisma.user.findUnique({ where: { id: actorId }, select: { shopId: true, role: true } });
+    if (!actor) throw new DomainError(401, 'invalid_session', 'Session invalide.');
+    if (actor.role !== 'OWNER') throw new DomainError(403, 'owner_only', 'Réservé au patron.');
+    return actor.shopId;
   }
 
   private issueSession(user: UserWithShop): AuthResponse {
@@ -91,9 +105,25 @@ export class AuthService {
     });
     const valid = user ? await bcrypt.compare(dto.password, user.passwordHash) : false;
     if (!user || !valid) {
+      if (user) {
+        await this.audit.log(this.prisma, user.shopId, null, {
+          action: 'auth.login-failed',
+          entityType: 'user',
+          entityId: user.id,
+          summary: `Connexion échouée : ${user.email} (mot de passe incorrect)`,
+        });
+      } else {
+        this.logger.warn(`Connexion échouée pour une adresse inconnue : ${this.normalizeEmail(dto.email)}`);
+      }
       throw new DomainError(401, 'invalid_credentials', 'E-mail ou mot de passe incorrect.');
     }
     if (!user.active) {
+      await this.audit.log(this.prisma, user.shopId, null, {
+        action: 'auth.login-failed',
+        entityType: 'user',
+        entityId: user.id,
+        summary: `Connexion refusée : ${user.email} (compte désactivé)`,
+      });
       throw new DomainError(403, 'account_disabled', 'Ce compte est désactivé. Contactez le patron de la boutique.');
     }
     return this.issueSession(user);
@@ -110,7 +140,8 @@ export class AuthService {
     return this.toUserDto(user, user.shop.name);
   }
 
-  async createSeller(shopId: string, dto: CreateSellerDto): Promise<UserDto> {
+  async createSeller(actorId: string, dto: CreateSellerDto): Promise<UserDto> {
+    const shopId = await this.homeShopId(actorId);
     const email = this.normalizeEmail(dto.email);
     const existing = await this.prisma.user.findUnique({ where: { email } });
     if (existing) throw new DomainError(409, 'email_taken', 'Cette adresse e-mail est déjà utilisée.');
@@ -136,19 +167,70 @@ export class AuthService {
     }
   }
 
-  async listUsers(shopId: string): Promise<UserDto[]> {
+  async listUsers(actorId: string): Promise<UserDto[]> {
+    const shopId = await this.homeShopId(actorId);
     const [shop, users] = await Promise.all([
       this.prisma.shop.findUnique({ where: { id: shopId } }),
-      this.prisma.user.findMany({ where: { shopId }, orderBy: [{ role: 'asc' }, { name: 'asc' }] }),
+      this.prisma.user.findMany({
+        where: { shopId },
+        include: { shops: { select: { shopId: true } } },
+        orderBy: [{ role: 'asc' }, { name: 'asc' }],
+      }),
     ]);
     return users.map((user) => this.toUserDto(user, shop?.name ?? ''));
   }
 
-  async setUserActive(shopId: string, actorId: string, userId: string, active: boolean): Promise<UserDto> {
+  /** Donne ou retire l'accès d'un vendeur aux points de vente du compte (patron). */
+  async setUserShops(actorId: string, userId: string, shopIds: string[]): Promise<UserDto> {
+    const homeId = await this.homeShopId(actorId);
+    const target = await this.prisma.user.findFirst({
+      where: { id: userId, shopId: homeId },
+      include: { shop: true, shops: { select: { shopId: true } } },
+    });
+    if (!target) throw new DomainError(404, 'user_not_found', 'Utilisateur introuvable.');
+    if (target.role === 'OWNER') {
+      throw new DomainError(400, 'owner_shops', 'Le patron a déjà accès à tous les points de vente.');
+    }
+
+    const ownerLinks = await this.prisma.userShop.findMany({ where: { userId: actorId }, select: { shopId: true } });
+    const allowed = new Set<string>([homeId, ...ownerLinks.map((link) => link.shopId)]);
+    const requested = Array.from(new Set(shopIds)).filter((id) => allowed.has(id) && id !== homeId);
+
+    await this.prisma.$transaction([
+      this.prisma.userShop.deleteMany({ where: { userId: target.id, shopId: { not: homeId } } }),
+      ...requested.map((shopId) =>
+        this.prisma.userShop.upsert({
+          where: { userId_shopId: { userId: target.id, shopId } },
+          create: { userId: target.id, shopId },
+          update: {},
+        }),
+      ),
+    ]);
+
+    const shops = await this.prisma.shop.findMany({
+      where: { id: { in: [homeId, ...requested] } },
+      select: { id: true, name: true },
+    });
+    const names = [homeId, ...requested].map((id) => shops.find((shop) => shop.id === id)?.name).filter(Boolean);
+    await this.audit.log(this.prisma, homeId, actorId, {
+      action: 'user.shops',
+      entityType: 'user',
+      entityId: target.id,
+      summary: `Points de vente de ${target.name} : ${names.join(', ')}`,
+      details: { shopIds: [homeId, ...requested] },
+    });
+    return this.toUserDto({ ...target, shops: requested.map((shopId) => ({ shopId })) }, target.shop.name);
+  }
+
+  async setUserActive(actorId: string, userId: string, active: boolean): Promise<UserDto> {
     if (actorId === userId) {
       throw new DomainError(400, 'cannot_disable_self', 'Vous ne pouvez pas désactiver votre propre compte.');
     }
-    const user = await this.prisma.user.findFirst({ where: { id: userId, shopId }, include: { shop: true } });
+    const shopId = await this.homeShopId(actorId);
+    const user = await this.prisma.user.findFirst({
+      where: { id: userId, shopId },
+      include: { shop: true, shops: { select: { shopId: true } } },
+    });
     if (!user) throw new DomainError(404, 'user_not_found', 'Utilisateur introuvable.');
     const updated = await this.prisma.user.update({ where: { id: user.id }, data: { active } });
     await this.audit.log(this.prisma, shopId, actorId, {
@@ -157,11 +239,15 @@ export class AuthService {
       entityId: user.id,
       summary: active ? `Compte vendeur réactivé : ${user.name}` : `Compte vendeur désactivé : ${user.name}`,
     });
-    return this.toUserDto(updated, user.shop.name);
+    return this.toUserDto({ ...updated, shops: user.shops }, user.shop.name);
   }
 
-  async resetUserPassword(shopId: string, userId: string, password: string): Promise<UserDto> {
-    const user = await this.prisma.user.findFirst({ where: { id: userId, shopId }, include: { shop: true } });
+  async resetUserPassword(actorId: string, userId: string, password: string): Promise<UserDto> {
+    const shopId = await this.homeShopId(actorId);
+    const user = await this.prisma.user.findFirst({
+      where: { id: userId, shopId },
+      include: { shop: true, shops: { select: { shopId: true } } },
+    });
     if (!user) throw new DomainError(404, 'user_not_found', 'Utilisateur introuvable.');
     const passwordHash = await bcrypt.hash(password, 10);
     const updated = await this.prisma.user.update({ where: { id: user.id }, data: { passwordHash } });
@@ -171,7 +257,7 @@ export class AuthService {
       entityId: user.id,
       summary: `Mot de passe réinitialisé pour ${user.name} (${user.email})`,
     });
-    return this.toUserDto(updated, user.shop.name);
+    return this.toUserDto({ ...updated, shops: user.shops }, user.shop.name);
   }
 
   /** Points de vente accessibles : boutique principale + points ajoutés par le patron. */

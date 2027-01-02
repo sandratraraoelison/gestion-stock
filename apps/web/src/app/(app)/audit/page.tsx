@@ -32,6 +32,8 @@ const ACTIONS: { value: string; label: string }[] = [
   { value: 'user.create', label: 'Vendeur créé' },
   { value: 'user.active', label: 'Compte vendeur' },
   { value: 'user.password-reset', label: 'Mot de passe vendeur' },
+  { value: 'user.shops', label: 'Points de vente vendeur' },
+  { value: 'auth.login-failed', label: 'Connexion échouée' },
   { value: 'backup.restore', label: 'Restauration' },
   { value: 'shop.create', label: 'Point de vente créé' },
 ];
@@ -54,6 +56,8 @@ const ACTION_LABELS: Record<string, { label: string; tone: 'neutral' | 'success'
   'user.create': { label: 'Vendeur créé', tone: 'neutral' },
   'user.active': { label: 'Compte vendeur', tone: 'neutral' },
   'user.password-reset': { label: 'Mot de passe vendeur', tone: 'neutral' },
+  'user.shops': { label: 'Points de vente vendeur', tone: 'neutral' },
+  'auth.login-failed': { label: 'Connexion échouée', tone: 'warning' },
   'backup.restore': { label: 'Restauration', tone: 'danger' },
   'shop.create': { label: 'Point de vente créé', tone: 'neutral' },
 };

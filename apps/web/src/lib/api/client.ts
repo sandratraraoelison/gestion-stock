@@ -68,7 +68,7 @@ export function clearStoredAuth(): void {
 }
 
 interface RequestOptions {
-  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   auth?: boolean;
   signal?: AbortSignal;
@@ -185,6 +185,8 @@ export const authApi = {
     apiFetch<UserDto>('/auth/users', { method: 'POST', body: input }),
   setUserActive: (id: string, active: boolean) =>
     apiFetch<UserDto>(`/auth/users/${id}`, { method: 'PATCH', body: { active } }),
+  setUserShops: (id: string, shopIds: string[]) =>
+    apiFetch<UserDto>(`/auth/users/${id}/shops`, { method: 'PUT', body: { shopIds } }),
   resetUserPassword: (id: string, password: string) =>
     apiFetch<UserDto>(`/auth/users/${id}/reset-password`, { method: 'POST', body: { password } }),
   points: () => apiFetch<ShopPointDto[]>('/auth/points'),

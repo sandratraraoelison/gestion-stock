@@ -177,6 +177,8 @@ export function parseProductsCsv(text: string): { rows: ImportRow[]; errors: str
   return { rows, errors };
 }
 
+const MAX_IMPORT_ROWS = 5000;
+
 export function ImportProductsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const t = useT();
   const toast = useToast();
@@ -206,8 +208,8 @@ export function ImportProductsModal({ open, onClose }: { open: boolean; onClose:
     if (!file) return;
     reset();
     setFileName(file.name);
-    if (file.size > 2 * 1024 * 1024) {
-      setParseError(t('Fichier trop volumineux (2 Mo maximum).'));
+    if (file.size > 10 * 1024 * 1024) {
+      setParseError(t('Fichier trop volumineux (10 Mo maximum).'));
       return;
     }
     try {
@@ -215,7 +217,9 @@ export function ImportProductsModal({ open, onClose }: { open: boolean; onClose:
       const parsed = parseProductsCsv(text);
       setRows(parsed.rows);
       setErrors(parsed.errors);
-      if (parsed.rows.length === 0 && parsed.errors.length === 0) {
+      if (parsed.rows.length > MAX_IMPORT_ROWS) {
+        setParseError(t('Import limité à {n} produits à la fois.', { n: MAX_IMPORT_ROWS }));
+      } else if (parsed.rows.length === 0 && parsed.errors.length === 0) {
         setParseError(t('Aucun produit trouvé dans le fichier.'));
       }
     } catch {

@@ -72,14 +72,19 @@ export function ShopPointsCard() {
     }
   };
 
-  if (!isOwner) return null;
+  // Un vendeur ne voit la carte que s'il a accès à plusieurs points de vente.
+  if (!isOwner && points.length <= 1) return null;
   const activeId = user?.shopId ?? points.find((point) => point.isHome)?.id;
 
   return (
     <Card>
       <SectionHeader
         title={t('Points de vente')}
-        description={t('Chaque point de vente a ses propres produits, ventes, clients et stock. Vous passez de l’un à l’autre en un clic.')}
+        description={
+          isOwner
+            ? t('Chaque point de vente a ses propres produits, ventes, clients et stock. Vous passez de l’un à l’autre en un clic.')
+            : t('Vous avez accès à plusieurs points de vente. Choisissez celui sur lequel vous travaillez.')
+        }
       />
       {loading ? (
         <p className="text-sm text-slate-500">{t('Chargement…')}</p>
@@ -117,6 +122,7 @@ export function ShopPointsCard() {
         </ul>
       )}
 
+      {isOwner ? (
       <form onSubmit={onCreate} className="mt-4 space-y-3 rounded-xl border border-dashed border-slate-300 p-4">
         <p className="text-sm font-medium text-slate-700">{t('Nouveau point de vente')}</p>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -130,6 +136,7 @@ export function ShopPointsCard() {
           </Button>
         </div>
       </form>
+      ) : null}
     </Card>
   );
 }

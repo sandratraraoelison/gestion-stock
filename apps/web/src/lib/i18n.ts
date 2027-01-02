@@ -815,6 +815,17 @@ const EN: Record<string, string> = {
   'Les modifications de prix, de stock, les ventes, les achats et les retours apparaissent ici.': 'Price and stock changes, sales, purchases and returns appear here.',
   '{n} entrée(s) — les plus récentes en premier': '{n} entry(ies) — newest first',
 
+  // Vendeurs : points de vente, import élargi
+  'Points de vente : {list}': 'Points of sale: {list}',
+  'Points de vente vendeur': 'Seller points of sale',
+  'Connexion échouée': 'Failed sign-in',
+  'Points de vente du vendeur': 'Seller points of sale',
+  'Points de vente du vendeur enregistrés.': 'Seller points of sale saved.',
+  'Cochez les points de vente que ce vendeur peut utiliser. Le point principal reste toujours accessible.': 'Tick the points of sale this seller can use. The main point is always available.',
+  'Vous avez accès à plusieurs points de vente. Choisissez celui sur lequel vous travaillez.': 'You have access to several points of sale. Choose the one you work on.',
+  'Fichier trop volumineux (10 Mo maximum).': 'File too large (10 MB maximum).',
+  'Import limité à {n} produits à la fois.': 'Import limited to {n} products at a time.',
+
   // Pages vendeurs et onglets des paramètres
   'Ajoutez des vendeurs, désactivez un compte ou réinitialisez un mot de passe. Chaque vendeur se connecte avec son propre e-mail.': 'Add sellers, deactivate an account or reset a password. Each seller signs in with their own email.',
   'Vendeurs et accès': 'Sellers and access',

@@ -1,4 +1,4 @@
-import { IsBoolean, IsEmail, IsNotEmpty, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsArray, IsBoolean, IsEmail, IsNotEmpty, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 
 export class LoginDto {
   @IsEmail({}, { message: 'Adresse e-mail invalide.' })
@@ -81,6 +81,12 @@ export class ResetUserPasswordDto {
 export class UpdateUserActiveDto {
   @IsBoolean()
   active: boolean;
+}
+
+export class SetUserShopsDto {
+  @IsArray()
+  @IsString({ each: true })
+  shopIds: string[];
 }
 
 export class SwitchShopDto {

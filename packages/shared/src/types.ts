@@ -35,6 +35,8 @@ export interface UserDto {
   shopName: string;
   /** Point de vente actif de la session. */
   shopId?: string;
+  /** Points de vente accessibles (le principal d'abord). */
+  shopIds?: string[];
   active?: boolean;
 }
 

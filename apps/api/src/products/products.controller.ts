@@ -62,7 +62,7 @@ class ImportProductRowDto {
 class ImportProductsDto {
   @IsArray()
   @ArrayMinSize(1, { message: 'Le fichier ne contient aucun produit.' })
-  @ArrayMaxSize(1000, { message: 'Import limité à 1000 produits à la fois.' })
+  @ArrayMaxSize(5000, { message: 'Import limité à 5000 produits à la fois.' })
   @ValidateNested({ each: true })
   @Type(() => ImportProductRowDto)
   rows: ImportProductRowDto[];
