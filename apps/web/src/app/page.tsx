@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, CloudOff, FileText, ShieldCheck, Sparkles, WifiOff } from 'lucide-react';
+import { ArrowRight, BarChart3, CloudOff, FileText, Folder, ShieldCheck, Sparkles, WifiOff } from 'lucide-react';
 import { useAuth } from '@/lib/auth/AuthContext';
 import { authApi } from '@/lib/api/client';
 import { CONTACT_EMAIL } from '@/lib/contact';
@@ -28,6 +28,16 @@ const FEATURES = [
     icon: ShieldCheck,
     title: 'Patron et vendeurs',
     text: 'Chaque rôle a ses droits. Le stock, les prix et les rapports restent sous le contrôle du patron.',
+  },
+  {
+    icon: Folder,
+    title: 'Gestion des stocks',
+    text: 'Suivez vos quantités, seuils et mouvements en temps réel, même hors ligne.',
+  },
+  {
+    icon: BarChart3,
+    title: 'Rapports et bénéfice',
+    text: 'Visualisez vos ventes, marges et évolution par période, avec export CSV.',
   },
 ];
 

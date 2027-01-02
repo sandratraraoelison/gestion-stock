@@ -901,6 +901,10 @@ const EN: Record<string, string> = {
   'Politique de confidentialité et sécurité des sessions': 'Privacy policy and session security',
   'Scan de codes-barres à la caisse avec la caméra': 'Barcode scanning at checkout with the camera',
   'Impression d’étiquettes produit avec code-barres': 'Product label printing with barcode',
+  'Gestion des stocks': 'Stock management',
+  'Suivez vos quantités, seuils et mouvements en temps réel, même hors ligne.': 'Track your quantities, thresholds and movements in real time, even offline.',
+  'Rapports et bénéfice': 'Reports and profit',
+  'Visualisez vos ventes, marges et évolution par période, avec export CSV.': 'Visualize your sales, margins and evolution over time, with CSV export.',
 };
 
 export function translate(language: Language, text: string, vars?: Vars): string {
